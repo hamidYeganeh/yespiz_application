@@ -1,0 +1,71 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+@source "../../node_modules/@heroui/styles/dist";
+
+@import "../shared/styles/theme.css";
+@import "../shared/styles/mobile-controls.css";
+
+/* Font icons follow the HeroUI button size independently of its label typography. */
+.button--icon-only > .freud-icon {
+  display: inline-grid;
+  place-items: center;
+  font-size: calc(5 * var(--spacing));
+  line-height: 1;
+}
+.button--icon-only.button--sm > .freud-icon { font-size: calc(4 * var(--spacing)); }
+.button--icon-only.button--lg > .freud-icon { font-size: calc(6 * var(--spacing)); }
+
+:root { --icon-button-bg: var(--surface); }
+.theme-toggle {
+  display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%;
+  background: var(--icon-button-bg); color: var(--surface-foreground); cursor: pointer;
+}
+.theme-toggle svg { width: 1.25rem; height: 1.25rem; }
+:root[data-magicui-theme-vt="active"]::view-transition-group(root) { animation-duration: var(--magicui-theme-toggle-vt-duration); }
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html[data-magicui-theme-vt="active"]::view-transition-old(root) {
+  display: block;
+  z-index: 0;
+}
+html[data-magicui-theme-vt="active"]::view-transition-new(root) {
+  z-index: 1;
+  animation: theme-reveal var(--magicui-theme-toggle-vt-duration) ease-in-out both;
+}
+@keyframes theme-reveal {
+  from { clip-path: var(--magicui-theme-vt-clip-from); }
+  to { clip-path: var(--theme-reveal-end); }
+}
+
+/* Neutral icon controls share the dish save button's ground in both themes. */
+body main :is(.button.button--icon-only, .dish-back, .browse-back, .settings-back, .tracking-back),
+body .ratings-page > header a, body .settings-screen > header > a {
+  background-color:var(--icon-button-bg);
+  color:var(--surface-foreground);
+}
+
+:root[data-magicui-theme-vt="active"] body, :root[data-magicui-theme-vt="active"] body * { view-transition-name: none !important; }
+
+*, *::before, *::after {box-shadow:none !important;text-shadow:none !important}
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+.list-empty {display:grid;justify-items:center;text-align:center;align-content:center;gap:.85rem;padding:2rem 1rem}
+.list-empty img,.empty-art {width:min(11rem,55%);height:8rem;object-fit:contain;margin-inline:auto}
+@media (prefers-reduced-motion:no-preference) {
+  .profile :is(.settings-list,ul,.settings-form,.preference-panel) > :is(li,label,.sound-row) {animation:profile-enter .25s ease-out backwards}
+  .profile :is(li,label,.sound-row):nth-child(2) {animation-delay:35ms}
+  .profile :is(li,label,.sound-row):nth-child(3) {animation-delay:65ms}
+  .profile :is(li,label,.sound-row):nth-child(n+4) {animation-delay:90ms}
+}
+@keyframes profile-enter {from{opacity:0;transform:translateY(5px)}}
+body, body * { -webkit-user-select:none; user-select:none; -webkit-user-drag:none; }
+input, textarea, [contenteditable="true"] { -webkit-user-select:text; user-select:text; }
+
+body [data-sileo-viewport] { max-width:calc(100vw - 2 * var(--page-gutter)); }
+body [data-sileo-toast] { max-width:100%; }
+body [data-sileo-title], body [data-sileo-description] { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+
+.notice-list {display:grid;gap:.65rem;margin-top:1rem}
+.notice-list li {display:grid;gap:.5rem;justify-items:start;padding:1rem;border-radius:var(--card-radius);background:var(--surface-secondary)}
+.notice-list a {display:grid;gap:.2rem;min-width:0}
+.notice-list strong {text-transform:capitalize}
+.notice-list small,.notice-list p {overflow-wrap:anywhere;font-size:.8rem;color:var(--muted)}
