@@ -1,0 +1,26 @@
+:root[data-magicui-theme-vt="clip"]::view-transition-group(root) { animation-duration: var(--magicui-theme-toggle-vt-duration); }
+html[data-magicui-theme-vt="clip"]::view-transition-old(root) {
+  display: block;
+  z-index: 0;
+}
+html[data-magicui-theme-vt="clip"]::view-transition-new(root) {
+  z-index: 1;
+  animation: theme-reveal var(--magicui-theme-toggle-vt-duration) cubic-bezier(.3, .05, .2, 1) both;
+}
+@keyframes theme-reveal {
+  from { clip-path: var(--magicui-theme-vt-clip-from); }
+  to { clip-path: var(--theme-reveal-end); }
+}
+
+:root[data-magicui-theme-vt="clip"] :is(body, body *) { view-transition-name: none !important; }
+:root[data-magicui-theme-vt] :is(body, body *) { transition-duration: 0s !important; }
+.theme-outgoing {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--foreground);
+}
+.theme-outgoing .feed-dock :is(.home-nav, .dock-basket) { visibility: hidden; }
+.theme-outgoing, .theme-outgoing *, .theme-outgoing *::before, .theme-outgoing *::after { animation: none !important; }

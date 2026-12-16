@@ -1,0 +1,98 @@
+.intro-stage {
+  --intro-ease: cubic-bezier(.22, 1, .36, 1);
+  --intro-logo-y: clamp(9rem, 50dvh - 8rem, 36dvh);
+  position: relative;
+  isolation: isolate;
+  width: min(100%, var(--app-width));
+  min-height: max(100dvh, 30rem);
+  margin-inline: auto;
+  overflow: clip;
+  color: #fff;
+  background: #101011;
+}
+
+.app-launch { position: fixed; inset: 0; min-height: 100dvh; }
+
+:is(.light, .default) .intro-stage {
+  color: var(--surface-foreground);
+  background: var(--surface);
+}
+
+.intro-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  transform-origin: 50% 0;
+  background:
+    radial-gradient(ellipse 66% 38% at 65% 0%, var(--accent), #b5f43599 32%, transparent 90%),
+    radial-gradient(ellipse 94% 74% at 54% -2%,
+      #a9e537 4%, #70af28 25%, #346222 45%, #1c341c 63%, #121a14 85%, transparent 100%);
+}
+
+.intro-mark {
+  display: block;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(176px, 60vw);
+  height: auto;
+  aspect-ratio: 3;
+  pointer-events: none;
+}
+
+.launch-wheel {
+  position: absolute;
+  left: 50%;
+  bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+  translate: -50% 0;
+  width: 30px;
+  height: 30px;
+  border: 3px solid #cef22d30;
+  border-top-color: #cef22d;
+  border-right-color: #cef22d;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .launch-wheel { animation: launch-spin .85s linear infinite; }
+  .app-launch:not([data-written])::before {
+    transform: scaleY(.38);
+    opacity: .14;
+  }
+  .app-launch:not([data-written]) img.intro-mark { visibility: hidden; }
+  .launch-writing {
+    mask: url("/brand/yespiz-loading.webp") center top / 100% 4000% no-repeat;
+    background: #cef22d;
+    filter: var(--wordmark-filter);
+  }
+  .app-launch[data-written] .launch-writing { visibility: hidden; }
+  .app-launch[data-written] img.intro-mark {
+    animation: intro-lift .52s cubic-bezier(.36, 0, .2, 1) both;
+  }
+  .app-launch[data-written]::before {
+    animation: intro-bloom .82s cubic-bezier(.36, 0, .24, 1) both;
+  }
+}
+@keyframes intro-lift {
+  from { transform: translateY(0); }
+  to { transform: translateY(calc(var(--intro-logo-y) - 50dvh)); }
+}
+@keyframes intro-bloom {
+  from { opacity: .14; transform: scaleY(.38); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+@keyframes launch-spin { to { transform: rotate(1turn); } }
+
+:is(.light, .default) .intro-stage::before {
+  background: radial-gradient(ellipse 96% 78% at 50% 0%, var(--accent), transparent);
+}
+:is(.light, .default) img.intro-mark {
+  filter: var(--wordmark-filter);
+}
+:is(.light, .default) .launch-wheel {
+  border-color: #18201022;
+  border-top-color: #182010;
+  border-right-color: #182010;
+}

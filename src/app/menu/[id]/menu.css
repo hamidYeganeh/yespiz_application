@@ -4,7 +4,6 @@
   --buy-bg: var(--ink);
   --hero-top: color-mix(in oklch, var(--accent) 32%, var(--surface));
   --hero-mid: color-mix(in oklch, var(--accent) 14%, var(--surface));
-  --outline: var(--accent-foreground);
   --toolbar-height: calc(4.75rem + env(safe-area-inset-top));
   --action-shadow: 0 8px 26px color-mix(in srgb, var(--ink) 24%, transparent);
   position: relative;
@@ -18,7 +17,6 @@
 .dark .dish {
   --hero-top: color-mix(in oklch, var(--accent) 26%, var(--surface));
   --hero-mid: color-mix(in oklch, var(--accent) 11%, var(--surface));
-  --outline: var(--accent);
   --buy-bg: var(--surface-tertiary);
 }
 .dish-hero {
@@ -27,44 +25,70 @@
   overflow: hidden;
   text-align: center;
   padding: calc(3.25rem + env(safe-area-inset-top)) 1rem 1.25rem;
-  background: linear-gradient(
-    180deg,
-    var(--hero-top) 0%,
-    var(--hero-mid) 44%,
-    var(--surface) 100%
-  );
+  background: linear-gradient(180deg, var(--hero-top), var(--hero-mid) 44%, var(--surface));
 }
-.wordmark {
-  position: absolute;
-  inset: -0.65rem 0 0;
-  text-align: left;
-  mask-image: linear-gradient(to bottom, black 35%, transparent 88%);
-  opacity: 0.16;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
+.pizza-hero {
+  padding: calc(4.5rem + env(safe-area-inset-top)) var(--page-gutter) 0;
+  background: var(--surface);
+  text-align: start;
 }
-.wordmark div {
-  font-size: 4.75rem;
-  line-height: 1.01;
-  font-style: italic;
-  font-weight: 900;
-  letter-spacing: 0.025em;
-  white-space: nowrap;
-  color: transparent;
-  -webkit-text-stroke: 1px var(--outline);
+
+.dish-art {
+  min-height: clamp(17.75rem, 85vw, 24rem);
+  padding: .95rem .95rem 1rem;
+  border: .54rem solid var(--pizza-art-frame);
+  border-radius: 1.65rem;
 }
-.wordmark div:nth-child(even) {
-  margin-left: -6rem;
+
+.dish-art-copy { position: relative; z-index: 1; pointer-events: none; }
+.dish-art-copy h2 { margin-block: 0 .45rem; font-size: .73rem; font-weight: 760; }
+.dish-art-copy .pizza-ingredient-list {
+  --pizza-ingredient-size: clamp(1.65rem, 8vw, 2rem);
+  width: max(5.9rem, 34%);
 }
+.dish-art-copy .pizza-ingredient-list button { pointer-events: auto; }
+.dish-art-copy .pizza-ingredient-photo { background: color-mix(in srgb, white 24%, transparent); }
+.dish-art-copy .pizza-ingredient-photo img { transform: rotate(-13deg); }
+.dish-art-copy li:nth-child(even) .pizza-ingredient-photo img { transform: rotate(14deg); }
+
 .dish-photo {
   display: block;
   width: min(59vw, 246px);
   aspect-ratio: 1;
   object-fit: contain;
-  margin: 0 auto 0.85rem;
-  filter:none;
+  margin: 0 auto .85rem;
 }
+
+.pizza-preview {
+  position: absolute;
+  right: -7%;
+  bottom: -.8rem;
+  width: 76%;
+  filter: drop-shadow(0 .75rem .8rem rgb(40 23 5 / 28%));
+  pointer-events: none;
+}
+.pizza-preview .dish-photo { width: 100%; margin: 0; }
+.pizza-preview [data-piece] { position: absolute; z-index: 2; width: 15%; height: auto; }
+
+.dish-hero-summary {
+  display: grid;
+  gap: .55rem;
+  padding: .88rem .35rem 0;
+}
+
+.dish-promo-price {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .5rem .65rem;
+  border: 1px solid var(--separator);
+  border-radius: .8rem;
+  background: var(--surface-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.dish-promo-price strong { margin-inline-end: auto; color: var(--surface-foreground); font-size: .72rem; }
+.dish-promo-price del { color: var(--muted); font-size: .75rem; }
+.dish-promo-price b { font-size: 1.32rem; letter-spacing: -.035em; }
 .dish-toolbar,
 .order-anchor {
   z-index: 5;
@@ -108,11 +132,20 @@
   vertical-align: -0.1em;
 }
 .dish-hero h1 {
-  margin: 0.5rem 0 var(--page-gutter);
+  margin: .5rem 0 var(--page-gutter);
   font-size: clamp(2rem, 7vw, 2.6rem);
   line-height: 1.1;
   font-weight: 900;
-  letter-spacing: -0.05em;
+  letter-spacing: -.05em;
+}
+.dish-art h1 {
+  max-width: min(69%, 11ch);
+  margin: 0 0 .85rem;
+  font-size: clamp(1.8rem, 8vw, 3rem);
+  line-height: 1.02;
+  font-weight: 850;
+  letter-spacing: -.064em;
+  overflow-wrap: anywhere;
 }
 @media (prefers-reduced-motion: no-preference) {
   .dish-hero .t-stagger-line {
@@ -140,6 +173,10 @@
 .dish-hero p {
   max-width: 27rem;
   margin: 0 auto;
+}
+.dish-hero-summary p {
+  margin: 0;
+  color: var(--muted);
 }
 .dish-reviews,
 .recommendations {
@@ -389,9 +426,43 @@
 
 .save-trigger[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 
-.dish > section { margin-block-start:calc(6 * var(--spacing)); }
-.dish-ingredients { padding-inline:var(--page-gutter); }
-.dish-ingredients h2 {margin-bottom:var(--page-gutter);font-weight:700}
+.dish-body > section { margin-block-start:calc(6 * var(--spacing)); }
+.dish:has(.dish-purchase) { padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }
+.dish-purchase {
+  position: fixed;
+  z-index: 5;
+  inset-inline: 0;
+  bottom: 0;
+  width: min(100%, var(--app-width));
+  margin-inline: auto;
+  display: grid;
+  gap: .5rem;
+  padding: .8rem var(--page-gutter) calc(.65rem + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--surface) 25%);
+}
+.dish-purchase-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .5rem; }
+.dish-purchase-actions .rct { padding: .18rem; border: 1px solid var(--separator); border-radius: .95rem; background: var(--surface-secondary); }
+.dish-purchase-actions .rct-btn { width: 2.25rem; height: 2.65rem; }
+.dish-purchase-actions .rct-btn[aria-disabled=true] { color: var(--muted); }
+.dish-purchase-actions .rct-num { padding-inline: .15rem; }
+.dish-add-button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .15rem .4rem;
+  min-height: 3.15rem;
+  padding: .43rem clamp(.6rem, 3vw, .8rem);
+  border-radius: .95rem;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  line-height: 1.22;
+  cursor: pointer;
+}
+.dish-add-button strong { font-size: 1.15rem; font-weight: 850; white-space: nowrap; }
+.dish-basket-error { padding: .35rem .7rem; border-radius: .6rem; background: var(--surface-secondary); color: var(--danger); font-size: .75rem; }
+.dish-ingredients { padding-inline: var(--page-gutter); }
+.dish-ingredients h2 { margin-bottom: var(--page-gutter); font-weight: 700; }
 .dish-live-price {
   font-size: var(--text-xl);
   font-weight: 700;
@@ -413,27 +484,17 @@
 .dish-live-options input[type="number"],
 .dish-live-options select {
   padding: .5rem .75rem;
-  border: 1px solid var(--muted);
-  border-radius: .75rem;
+  border: 1px solid transparent;
 }
 .dish-live-options input[type="number"] {
   width: 5rem;
 }
 .dish-live-options button[type="submit"] {
   width: 100%;
-  font-weight: 700;
 }
-.pizza-hero { overflow:visible; }
-.pizza-preview { position:relative; width:min(59vw,246px); margin:0 auto .85rem; }
-.pizza-preview .dish-photo { width:100%; margin:0; }
-.pizza-preview [data-piece] { position:absolute; width:15%; height:auto; pointer-events:none; z-index:2; }
-.pizza-promo { position:absolute; right:0; bottom:6%; border-radius:999px; background:var(--accent); color:var(--accent-foreground); font-weight:800; padding:.3rem .8rem; font-size:.72rem; }
-.pizza-facts { display:flex; justify-content:center; gap:1.5rem; margin-top:1rem; }
+.pizza-facts { display:flex; flex-wrap:wrap; gap:.3rem 1.4rem; }
 .pizza-facts dt { color:var(--muted); font-size:.75rem; }
 .pizza-facts dd { font-size:.85rem; font-weight:600; }
-.topping-options > li { padding:0; display:block; }
-.topping-options button { width:100%; height:100%; padding:.6rem; display:grid; justify-items:center; gap:var(--spacing); border-radius:inherit; }
-.topping-options button[aria-pressed=true] { box-shadow:inset 0 0 0 2px var(--accent); background:color-mix(in srgb,var(--accent) 14%,var(--surface-secondary)); }
 
 .order-anchor[data-hidden] .order { pointer-events: none; }
 

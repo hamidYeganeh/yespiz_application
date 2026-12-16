@@ -1,0 +1,145 @@
+[data-pizza-tone] {
+  --pizza-art-base: #ffcd05;
+  --pizza-art-frame: #ffea98;
+  --pizza-art-soft: #ffdc96;
+  --pizza-art-ink: #1c170b;
+  --pizza-art-wash: #ce7735;
+}
+
+[data-pizza-tone="pepperoni"] {
+  --pizza-art-base: #ffa23f;
+  --pizza-art-frame: #ffe1bf;
+  --pizza-art-soft: #ffd1a6;
+  --pizza-art-ink: #2e170e;
+  --pizza-art-wash: #c75830;
+}
+
+[data-pizza-id="21"] { --pizza-art-base: #fbb788; --pizza-art-frame: #ffdbbd; --pizza-art-soft: #ffd2ad; --pizza-art-wash: #c45132; }
+[data-pizza-id="2"] { --pizza-art-base: #ffe486; --pizza-art-frame: #fff1b7; --pizza-art-soft: #ffedaa; --pizza-art-wash: #8d8a32; }
+[data-pizza-id="9"] { --pizza-art-base: #f8cc77; --pizza-art-frame: #ffe8ae; --pizza-art-soft: #f9dda0; --pizza-art-wash: #bf7433; }
+[data-pizza-id="15"] { --pizza-art-base: #ff9a58; --pizza-art-frame: #ffd6b0; --pizza-art-soft: #ffc591; --pizza-art-wash: #b7432e; }
+[data-pizza-id="14"] { --pizza-art-base: #c9df8b; --pizza-art-frame: #e4efbc; --pizza-art-soft: #dfedac; --pizza-art-wash: #6f8635; }
+[data-pizza-id="16"] { --pizza-art-base: #f79279; --pizza-art-frame: #ffcab6; --pizza-art-soft: #ffb39e; --pizza-art-wash: #b92b26; }
+
+.pizza-art {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-width: 0;
+  border-radius: 1.35rem;
+  --pizza-art-ground: var(--pizza-art-base);
+  background: linear-gradient(119deg, var(--pizza-art-ground) 18%, var(--pizza-art-wash));
+  color: var(--pizza-art-ink);
+}
+
+.pizza-atmosphere {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.pizza-atmosphere img {
+  position: absolute;
+  right: -17%;
+  bottom: -66%;
+  width: 110%;
+  height: auto;
+  max-width: none;
+  transform: scale(1.22) rotate(16deg);
+  filter: blur(clamp(28px, 8vw, 48px)) saturate(1.24);
+  opacity: .88;
+}
+
+.pizza-atmosphere::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(102deg, var(--pizza-art-ground) 4%, color-mix(in srgb, var(--pizza-art-ground) 77%, transparent) 38%, transparent 76%);
+}
+
+.pizza-ingredient-list {
+  display: grid;
+  gap: .34rem;
+  width: 100%;
+  min-width: 0;
+  font-size: .68rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.pizza-ingredient-list li > :is(button, div) {
+  display: flex;
+  align-items: center;
+  gap: .32rem;
+  width: 100%;
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.pizza-ingredient-list button { border-radius: .55rem; cursor: pointer; }
+.pizza-ingredient-list button:focus-visible { outline-color: currentColor; }
+.pizza-ingredient-list button[aria-pressed="true"] { background: color-mix(in srgb, currentColor 13%, transparent); }
+
+.pizza-ingredient-photo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--pizza-ingredient-size, 2rem);
+  aspect-ratio: 1;
+  border-radius: .55rem;
+  background: color-mix(in srgb, #fff 31%, transparent);
+}
+
+.pizza-ingredient-photo img {
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+}
+
+.pizza-ingredient-caption {
+  color: color-mix(in srgb, currentColor 82%, transparent);
+  font-size: .73rem;
+  line-height: 1.3;
+}
+
+.pizza-ingredient-collage {
+  position: absolute;
+  z-index: 1;
+  left: -.2rem;
+  bottom: -.55rem;
+  width: min(62%, 15.5rem);
+  height: 57%;
+  pointer-events: none;
+}
+
+.pizza-ingredient-collage img {
+  position: absolute;
+  left: var(--ingredient-left);
+  bottom: var(--ingredient-bottom);
+  width: var(--ingredient-width);
+  height: auto;
+  rotate: var(--ingredient-rotate);
+  filter: drop-shadow(0 .38rem .55rem rgb(66 25 8 / 30%));
+}
+
+.pizza-ingredient-collage img:nth-child(1) {
+  --ingredient-left: 56%;
+  --ingredient-bottom: 47%;
+  --ingredient-width: 53%;
+  --ingredient-rotate: -24deg;
+}
+.pizza-ingredient-collage img:nth-child(2) {
+  --ingredient-left: 26%;
+  --ingredient-bottom: 12%;
+  --ingredient-width: 63%;
+  --ingredient-rotate: -30deg;
+}
+.pizza-ingredient-collage img:nth-child(3) {
+  --ingredient-left: -9%;
+  --ingredient-bottom: -24%;
+  --ingredient-width: 72%;
+  --ingredient-rotate: -19deg;
+}

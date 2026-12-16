@@ -16,42 +16,64 @@
 .button--icon-only.button--lg > .freud-icon { font-size: calc(6 * var(--spacing)); }
 
 :root { --icon-button-bg: var(--surface); }
+:root:is(.light, .default) { --icon-button-bg: var(--surface-secondary); }
+.brand-pattern {
+  background: url("/brand/yespiz-wordmark.png") -2rem 0 / 11rem auto repeat;
+}
 .theme-toggle {
   display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%;
   background: var(--icon-button-bg); color: var(--surface-foreground); cursor: pointer;
 }
 .theme-toggle svg { width: 1.25rem; height: 1.25rem; }
-:root[data-magicui-theme-vt="active"]::view-transition-group(root) { animation-duration: var(--magicui-theme-toggle-vt-duration); }
 ::view-transition-old(root),
 ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-html[data-magicui-theme-vt="active"]::view-transition-old(root) {
-  display: block;
-  z-index: 0;
+:root[data-page-transition]::view-transition { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-native-page] { animation: native-page-in 185ms cubic-bezier(.2,.8,.25,1) backwards; }
+  [data-native-page] [data-native-page] { animation: none; }
 }
-html[data-magicui-theme-vt="active"]::view-transition-new(root) {
-  z-index: 1;
-  animation: theme-reveal var(--magicui-theme-toggle-vt-duration) ease-in-out both;
+@keyframes native-page-in { from { opacity: .48; transform: translateX(12px); } }
+/* On Android keep the existing gradients, without re-sampling the scrolling
+   page through multiple overlapping blur layers on every frame. */
+html[data-android] :is(button, a) { touch-action: manipulation; }
+html[data-android] :is(.home-header, .catalog-layer > .feed-dock, .home-nav,
+    .pantry-nav, .profile-drawer-backdrop,
+    .home-deals .menu-card-footer)::before,
+html[data-android] :is(.home-order-card, .home-search-link, .glass-field, .input, .textarea) {
+  backdrop-filter: none;
 }
-@keyframes theme-reveal {
-  from { clip-path: var(--magicui-theme-vt-clip-from); }
-  to { clip-path: var(--theme-reveal-end); }
+html[data-android] :is(.home-header, .catalog-layer > .feed-dock)::before {
+  background: linear-gradient(var(--fade-direction), transparent, rgb(var(--edge-fade) / 78%) 62%, rgb(var(--edge-fade) / 95%));
+}
+html[data-android] .profile-drawer-backdrop::before { content: none; }
+html[data-android] .profile-drawer-backdrop::after { background-color: var(--profile-base); }
+html[data-android] .profile-drawer-backdrop:not([data-exiting]) :is(.modal__header > :not(.modal__heading), .profile-quick-content > *) {
+  animation-name: native-page-in;
+  animation-duration: 245ms;
+}
+html[data-android] .home-deals .menu-card-graphic .menu-card-photo {
+  filter: drop-shadow(0 .6rem .5rem #4017034a);
+}
+html[data-android] .main-tab-content[inert] .menu-card-photo::before,
+html[data-android] .main-tab-content[inert] .menu-card-photo::after {
+  animation-play-state: paused;
 }
 
 /* Neutral icon controls share the dish save button's ground in both themes. */
-body main :is(.button.button--icon-only, .dish-back, .browse-back, .settings-back, .tracking-back),
+body main :is(.button.button--icon-only:not(:where(.button--danger)), .dish-back, .browse-back, .settings-back, .tracking-back),
 body .ratings-page > header a, body .settings-screen > header > a {
   background-color:var(--icon-button-bg);
   color:var(--surface-foreground);
 }
 
-:root[data-magicui-theme-vt="active"] body, :root[data-magicui-theme-vt="active"] body * { view-transition-name: none !important; }
-
 *, *::before, *::after {box-shadow:none !important;text-shadow:none !important}
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+:is(.home-feed, .browse-menu, .checkout) :where(a, button, input, select, textarea, [tabindex]) {scroll-margin-block-end:calc(6rem + env(safe-area-inset-bottom))}
 .list-empty {display:grid;justify-items:center;text-align:center;align-content:center;gap:.85rem;padding:2rem 1rem}
-.list-empty img,.empty-art {width:min(11rem,55%);height:8rem;object-fit:contain;margin-inline:auto}
+.empty-art {display:block;width:min(10rem,55%);height:auto;overflow:hidden;margin-inline:auto}
+.list-empty .button { min-height:44px; padding-inline:1.25rem; font-weight:600; }
 @media (prefers-reduced-motion:no-preference) {
-  .profile :is(.settings-list,ul,.settings-form,.preference-panel) > :is(li,label,.sound-row) {animation:profile-enter .25s ease-out backwards}
+  .profile:not(.profile-menu) :is(.settings-list,ul,.settings-form,.preference-panel) > :is(li,label,.sound-row) {animation:profile-enter .25s ease-out backwards}
   .profile :is(li,label,.sound-row):nth-child(2) {animation-delay:35ms}
   .profile :is(li,label,.sound-row):nth-child(3) {animation-delay:65ms}
   .profile :is(li,label,.sound-row):nth-child(n+4) {animation-delay:90ms}
@@ -59,10 +81,20 @@ body .ratings-page > header a, body .settings-screen > header > a {
 @keyframes profile-enter {from{opacity:0;transform:translateY(5px)}}
 body, body * { -webkit-user-select:none; user-select:none; -webkit-user-drag:none; }
 input, textarea, [contenteditable="true"] { -webkit-user-select:text; user-select:text; }
+:is(.receipt-reference, .receipt-content dd, .payment-receipt dd) { -webkit-user-select:text; user-select:text; }
 
 body [data-sileo-viewport] { max-width:calc(100vw - 2 * var(--page-gutter)); }
 body [data-sileo-toast] { max-width:100%; }
+/* Sileo centers the success pill within its fixed-width SVG canvas. */
+body [data-sileo-toast][data-state="success"] { max-width:none; pointer-events:none; }
 body [data-sileo-title], body [data-sileo-description] { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+/* The toast measures its title before expanding the pill. */
+body [data-sileo-title][data-state="success"] {
+  white-space: nowrap;
+  text-transform: none;
+  font-weight: 600;
+  color: var(--surface);
+}
 
 .notice-list {display:grid;gap:.65rem;margin-top:1rem}
 .notice-list li {display:grid;gap:.5rem;justify-items:start;padding:1rem;border-radius:var(--card-radius);background:var(--surface-secondary)}

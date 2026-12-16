@@ -1,8 +1,23 @@
+/* Keep the basket, its moving edge and the Add confirmation on the same charcoal surface. */
+:root {
+  --basket-bg: #202123;
+  --basket-ink: #fafafa;
+  --basket-card: #303134;
+  --basket-muted: #c0c1c5;
+  --basket-divider: #48494c;
+  --basket-danger: #ff8999;
+  --basket-focus: var(--accent);
+}
+
 :root,
 .light,
 .default,
 [data-theme="light"],
 [data-theme="default"] {
+  color-scheme: light;
+  --edge-fade: 255 255 255;
+  --wordmark-filter: brightness(0);
+  --accent-soft-foreground: var(--focus);
   --accent: oklch(90.79% 0.2070 121.10);
   --accent-foreground: oklch(15% 0.0300 121.10);
   --background: oklch(97.02% 0.0000 121.10);
@@ -14,10 +29,10 @@
   --field-background: oklch(100.00% 0.0000 121.10);
   --field-border: transparent;
   --field-foreground: oklch(21.03% 0.0000 121.10);
-  --field-placeholder: oklch(55.17% 0.0000 121.10);
+  --field-placeholder: oklch(48% 0 0);
   --focus: oklch(43% 0.095 121.10);
   --foreground: oklch(21.03% 0.0000 121.10);
-  --muted: oklch(52% 0.0000 121.10);
+  --muted: oklch(48% 0 0);
   --overlay: oklch(100.00% 0.0000 121.10);
   --overlay-foreground: oklch(21.03% 0.0000 121.10);
   --scrollbar: oklch(87.10% 0.0000 121.10);
@@ -42,6 +57,9 @@
 .dark,
 [data-theme="dark"] {
   color-scheme: dark;
+  --edge-fade: 0 0 0;
+  --wordmark-filter: none;
+  --accent-soft-foreground: color-mix(in oklab, var(--accent) 80%, var(--foreground) 30%);
   --accent: oklch(90.79% 0.2070 121.10);
   --accent-foreground: oklch(15% 0.0300 121.10);
   --background: oklch(12.00% 0.0000 121.10);

@@ -1,12 +1,74 @@
-.cancel-screen {max-width:var(--app-width);margin:auto;min-height:100dvh;background:var(--surface);padding:var(--page-gutter);color:var(--foreground)}
-.cancel-screen header {display:flex;align-items:center;gap:1rem;margin-bottom:1rem}
-.cancel-screen header a {display:grid;place-items:center;width:3rem;height:3rem;border-radius:50%;background:var(--surface-secondary)}
-.cancel-screen h1,.cancel-result h2 {font-size:1.2rem;font-weight:700}
-.cancel-screen form {display:grid;gap:1rem}
-.cancel-screen p,.cancel-result .sheet__body {color:var(--muted)}
-.cancel-reasons .radio {display:flex;align-items:center;gap:.65rem;background:var(--surface-secondary);padding:.75rem 1rem;border-radius:999px;min-height:3rem}
-.cancel-reasons .radio__control {flex:none}
-.cancel-screen textarea {width:100%;min-height:7rem;border-radius:var(--radius);background:var(--surface-secondary)}
-.cancel-screen form>.button,.cancel-result .button {border-radius:999px}
-.cancel-result {max-width:var(--app-width);margin-inline:auto;text-align:center}
-.cancel-result .sheet__header {padding-inline:3rem}
+.cancel-sheet { cursor: auto; }
+.cancel-sheet > .stacked-drawer-body { gap: .75rem; scrollbar-width: none; }
+.cancel-sheet .button { min-height: 3.25rem; border-radius: 999px; flex: none; }
+.cancel-sheet textarea {
+  flex: none;
+  width: 100%;
+  min-height: 7rem;
+  padding: 1rem 1.125rem;
+  line-height: 1.5;
+  color: var(--field-foreground);
+  resize: none;
+}
+.cancel-sheet p, .cancel-reasons legend {
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.55;
+  padding-bottom: .35rem;
+}
+.cancel-sheet [role="alert"] { color: var(--danger); }
+.cancel-reasons { min-width: 0; margin-bottom: .25rem; }
+.cancel-reasons label, .cancel-summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 3rem;
+  padding: .65rem 1rem;
+  border-radius: var(--card-radius);
+  background: var(--surface-secondary);
+  font-size: .875rem;
+  font-weight: 500;
+}
+.cancel-reasons label {
+  cursor: pointer;
+  margin-top: .35rem;
+  transition: background-color .18s ease;
+}
+.cancel-reasons input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.cancel-reasons label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cancel-reasons label:has(:checked) {
+  background: color-mix(in srgb, var(--accent) 15%, var(--surface-secondary));
+}
+.cancel-reasons label > svg, .cancel-summary svg { color: var(--focus); flex: none; }
+.cancel-reasons span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-left: auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  color: transparent;
+}
+.cancel-reasons :checked ~ span {
+  color: var(--accent-foreground);
+  background: var(--accent);
+  border-color: var(--focus);
+}
+.cancel-summary strong { overflow-wrap: anywhere; }
+.cancel-summary b { margin-left: auto; white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .cancel-reasons span svg { transition: scale .2s ease-out; }
+  .cancel-reasons input:not(:checked) ~ span svg { scale: .4; }
+  .cancel-sheet textarea {
+    transition: opacity .2s ease, translate .2s ease;
+    @starting-style { opacity: 0; translate: 0 6px; }
+  }
+}

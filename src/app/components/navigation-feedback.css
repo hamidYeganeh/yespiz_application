@@ -1,0 +1,52 @@
+.navigation-logo, .navigation-pending {
+  position: fixed;
+  inset: 0 0 auto;
+  width: min(100%, var(--app-width));
+  margin-inline: auto;
+  height: 100dvh;
+}
+.navigation-pending {
+  z-index: 10000;
+  overflow: hidden;
+  touch-action: none;
+  background: var(--surface);
+}
+
+/* Keep one wordmark running across the handoff from navigation to Suspense. */
+.navigation-logo {
+  z-index: 10001;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  visibility: hidden;
+  background: radial-gradient(ellipse 75% 27%, var(--surface) 30%, transparent),
+    color-mix(in srgb, var(--surface) 52%, transparent);
+}
+.navigation-logo::before,
+.navigation-logo::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: min(9rem, 48%);
+  aspect-ratio: 3;
+  /* 40 alpha frames from the handwriting segment of /launch/wordmark.mp4.
+     The final frame is the stationary grey silhouette. */
+  mask: url("/brand/yespiz-loading.webp") center bottom / 100% 4000% no-repeat;
+}
+.navigation-logo::before { background: color-mix(in srgb, var(--foreground) 27%, var(--surface)); }
+.navigation-logo::after { background: var(--accent); filter: var(--wordmark-filter); }
+.navigation-logo[data-loading] { visibility: visible; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .navigation-pending { animation: navigation-in .16s ease-out backwards; }
+  .navigation-logo[data-loading] {
+    animation: navigation-in .14s ease-out backwards;
+  }
+  .navigation-logo[data-loading]::after {
+    animation: write-wordmark 1.24s steps(39) infinite alternate;
+  }
+}
+@keyframes write-wordmark {
+  from { mask-position: center top; }
+  to { mask-position: center bottom; }
+}
+@keyframes navigation-in { from { opacity: 0; } }

@@ -1,13 +1,13 @@
-import { Star } from "@/shared/icons/icon";
+import { Star } from "lucide-react";
 
 export function RatingStars({ value }: { value: number }) {
   return (
     <span className="rating-stars" role="img" aria-label={`${value} / 5`}>
       {Array.from({ length: 5 }, (_, index) => (
         <span key={index} className="rating-star-cell">
-          <Star aria-hidden="true" />
+          <Star aria-hidden="true" fill="currentColor" />
           <span className="rating-star-fill" style={{ width: `${Math.min(1, Math.max(0, value - index)) * 100}%` }}>
-            <Star aria-hidden="true" />
+            <Star aria-hidden="true" fill="currentColor" />
           </span>
         </span>
       ))}

@@ -1,9 +1,11 @@
 "use client";
+import { AnimatedTitle } from "@/components/ui/animated-title";
 
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Icon } from "@/shared/icons/icon";
+import { ProductImage } from "../product-image";
+import { BackIcon } from "@/shared/icons/back-icon";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input } from "@heroui/react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
@@ -16,7 +18,7 @@ const translatedIngredients = new Map(menu.flatMap(item => item.ingredients.map(
 
 export function CustomizeDish({ id, fallback }: { id: string; fallback?: boolean }) {
   const de = useLocale().startsWith("de");
-  const { items: entries, failed, retry } = useLiveCatalogState(true);
+  const { items: entries, failed, retry } = useLiveCatalogState();
   const item = entries?.find(entry => entry.id === id);
   if (!item) return fallback ? <Card className="checkout-card"><Card.Content>
     <Link href="/menu">{de ? "Speisekarte" : "Menu"}</Link>
@@ -53,11 +55,11 @@ export function DishOptions({ item, standalone, connectionFailed, retry, editing
   return <>
     {standalone && <>
       <nav className="dish-toolbar">
-        <Link className="dish-back" href="/menu" aria-label={de ? "Speisekarte" : "Menu"}><Icon name="chevron-left" /></Link>
+        <Link className="dish-back" href="/menu" aria-label={de ? "Speisekarte" : "Menu"}><BackIcon /></Link>
       </nav>
       <header className="dish-hero">
-        {image && <Image className="dish-photo" src={image} width={280} height={280} sizes="(max-width: 417px) 59vw, 246px" loading="eager" alt="" />}
-        <h1>{item.name ?? item.id}</h1>
+        {image && <ProductImage className="dish-photo" src={image} width={280} height={280} sizes="(max-width: 417px) 59vw, 246px" loading="eager" alt="" />}
+        <AnimatedTitle>{item.name ?? item.id}</AnimatedTitle>
         <p className="dish-live-price">{money(item.price)}</p>
       </header>
       {item.ingredients.length > 0 && <section className="dish-ingredients">

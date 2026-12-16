@@ -3,7 +3,6 @@ import { Card } from "@heroui/react";
 import { useTranslations } from "next-intl";
 import { playUiSound, stopUiSound } from "../ui-sounds";
 import { useProfileValue } from "./profile-data";
-import { useEffect, useState } from "react";
 
 const initial = { general:true, sound:true, vibrate:false, special:true, discount:true, payments:true, cashback:true, updates:false, service:false, tips:false };
 export function Sounds() {
@@ -18,5 +17,3 @@ export function Sounds() {
       if (key === "sound") { if (next) playUiSound("select"); else stopUiSound(); }
     }}>{t(key)}<span aria-hidden="true" className="preference-track"><i /></span></button>)}</Card>;
 }
-
-export { Friends } from "./friends";

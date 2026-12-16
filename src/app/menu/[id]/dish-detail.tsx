@@ -1,107 +1,188 @@
 "use client";
-import { ScrollFade } from "@animate-ui/react/primitives/effects/scroll-fade";
-import { RatingStar } from "../../components/rating-star";
-import { PageTransitionShared } from "../../components/page-transition";
-import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number";
-import { Icon } from "@/shared/icons/icon";
-import Image from "next/image";
+import { AnimatedTitle } from "@/components/ui/animated-title";
+import { SiteHeader, SiteFooter } from "../../components/website";
+
+import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
+import { motion } from "motion/react";
 import Link from "next/link";
-
-import { useTranslations } from "next-intl";
-import { Card } from "@heroui/react/card";
-import { PizzaPreview } from "./pizza-preview";
-import { offers } from "../menu-filters";
-import { menu, type MenuItem } from "./catalog";
-import { DishCarousel, OrderControls, Recommendation } from "./controls";
-import { DishOptions } from "./customize";
+import { BottomSheet } from "@/components/ui/xevrion-stacked-drawer";
+import { useSavedDish } from "../use-saved-dish";
 import { catalogImage, useLiveCatalogState } from "../live-catalog";
+import { pizzaTone } from "../pizza-ingredients";
+import { DishOptions } from "./customize";
+import { DishDetails } from "./dish-details";
+import { ToppingControls, extras, emptyPortions } from "./controls";
+import { PizzaPreview } from "./pizza-preview";
+import { dishReviews, ReviewsContent } from "./reviews/reviews-screen";
+import Image from "next/image";
+import { useFormatter, useTranslations } from "next-intl";
+import { Button as PressButton } from "@animate-ui/react/primitives/buttons/button";
+import { Tabs } from "@heroui/react";
+import { ChevronRight, Plus, Info, ShoppingBag, Star } from "lucide-react";
+import { useCatalog } from "@/shared/use-catalog";
+import { type MenuItem } from "@/shared/base-menu";
+import { BackIcon } from "@/shared/icons/back-icon";
+import { SlidingTabList } from "@/components/ui/sliding-tabs";
+import { BackLink } from "../../components/back-link";
+import { Like } from "../../components/Like";
+import { RollingCounter } from "../../components/rolling-counter";
+import { useBasketSlide } from "../../(tabs)/use-basket-slide";
+import { BasketPreview } from "../../payment/basket-preview";
+import { useBasketContents } from "../../payment/basket-bar";
+import { addBasketItems, basketErrorKey, configuredLineKey, type BasketAddError } from "../../payment/cart";
+import { useBasketConfirmation } from "../../payment/basket-confirmation";
+import { pizzaDropOrigin } from "../../payment/pizza-drop";
+import { maxLineQuantity } from "@/lib/basket-limits";
+import "../../(tabs)/tabs.css";
+import "../../(tabs)/shopping-motion.css";
+import "./pantry.css";
 
+type DishPresentation = {
+  close: () => void;
+  scrollContainer: RefObject<HTMLDivElement | null>;
+};
 
-
-
-export function DishDetail({ item }: { item: MenuItem }) {
+export function DishDetail({ item: initialItem, presentation }: { item: MenuItem; presentation?: DishPresentation }) {
+  const { menu } = useCatalog();
+  const item = menu.find(entry => entry.id === initialItem.id) ?? initialItem;
+  const dessert = item.category === "dessert";
+  const { items, failed, retry } = useLiveCatalogState();
+  const live = items?.find(entry => entry.id === item.id);
+  const image = (live && catalogImage(live)) ?? item.image;
+  const price = live?.price ?? Math.round(item.price * 100);
+  const [sheet, setSheet] = useState<"info" | "reviews" | null>(null);
   const t = useTranslations("Application.menu");
-  const id = item.id;
-  const { items, failed, retry } = useLiveCatalogState(true);
-  const live = items?.find(entry => entry.id === id);
-  const ingredients = live?.ingredients ?? (item.ingredients);
-  const known = menu.flatMap(entry => [...entry.ingredients]);
-  const reviewKeys = ["review1", "review2", "review3"] as const;
-  const reviewers = ["Henry, Arthur", "Esther", "Sofia"];
-  return (
-    <OrderControls key={item.id} item={item}>
-      <PizzaPreview item={item} image={live && catalogImage(live)} ingredients={ingredients} promo={Boolean(offers[id]?.promo)} previewToppings>
-        {<div className="dish-score">
-          <span className="dish-score-star"><RatingStar /></span>{" "}
-          <SlidingNumber number={live?.rating ?? item.rating} decimalPlaces={1} padStart />{" "}
-          (<SlidingNumber number={live?.ratingCount ?? item.ratings} padStart />)
-        </div>}
-        <h1><PageTransitionShared name={`dish-${id}-name`}>{live?.name ?? t(item.key)}</PageTransitionShared></h1>
-        <p className="t-stagger-line t-stagger-line--2">{t(`${item.key}Description`)}</p>
-        <dl className="pizza-facts">
-          <div><dt>{t("crust")}</dt><dd>{t("crisp")}</dd></div>
-          <div><dt>{t("flavor")}</dt><dd>{t(item.ingredients[0] === "freshBasil" ? "herbal" : "spiced")}</dd></div>
-        </dl>
-      </PizzaPreview>
-      <section className="dish-ingredients">
-        <h2>{t("ingredients")}</h2>
-        <ScrollFade orientation="horizontal" size={18}><ul className="category-tiles" tabIndex={0} aria-label={t("ingredients")}>
-          {ingredients.map(ingredient => { const key = known.find(value => value === ingredient); return <li key={ingredient}>{key && <Image src={`/menu/ingredients/${key}.webp`} width={48} height={48} alt="" />}{key ? t(key) : ingredient}</li>; })}
-        </ul></ScrollFade>
-      </section>
-      {live && <DishOptions item={live} standalone={false} connectionFailed={failed} retry={retry} />}
-      {<section aria-label={t("reviews")} className="dish-reviews">
-        <Link className="review-summary" href={`/menu/${item.id}/reviews`} aria-label={t("reviewTitle")}>
-          <strong>
-            <i><RatingStar /></i>{" "}
-            <PageTransitionShared name={`review-score-${id}`}>
-              <SlidingNumber number={live?.rating ?? item.rating} decimalPlaces={1} padStart inView />
-            </PageTransitionShared>
-          </strong>
-          <span>
-            {t.rich("reviewers", {
-              count: item.ratings,
-              b: () => <b><PageTransitionShared name={`review-count-${id}`}>
-                <SlidingNumber number={live?.ratingCount ?? item.ratings} padStart inView />
-              </PageTransitionShared></b>,
-            })}
-          </span>
-          <div className="portraits">
-            {reviewers.map((name, i) => (
-              <Image key={name} className="review-portrait"
-                src={`/menu/reviewer-${i + 1}.webp`}
-                width={28}
-                height={28}
-                alt=""
-              />
-            ))}
-          </div>
-          <span aria-hidden="true"><Icon name="chevron-right" /></span>
-        </Link>
-        <DishCarousel label={t("reviews")}>
-          {reviewers.map((name, i) => (
-            <Card className="review-card" key={name}>
-              <div className="review-author">
-                <Image
-                  src={`/menu/reviewer-${i + 1}.webp`}
-                  width={32}
-                  height={32}
-                  alt=""
-                />
-                <b>{name}</b>
-                <strong>
-                  <i><RatingStar /></i>{" "}
-                  <SlidingNumber number={live?.rating ?? item.rating} decimalPlaces={1} padStart inView />
-                </strong>
-              </div>
-              <Card.Content>{t(reviewKeys[i])}</Card.Content>
-              <small>{t("days", { count: 8 - i })}</small>
-            </Card>
-          ))}
-        </DishCarousel>
-      </section>}
-      <Recommendation currentId={id} />
-    </OrderControls>
-  );
-}
+  const back = useTranslations("Application.profile")("back");
+  const format = useFormatter();
+  const money = (cents: number) => format.number(cents / 100, { style: "currency", currency: "EUR" });
+  const [tab, setTab] = useState(dessert ? "details" : "extras");
+  const [liked, toggleSaved] = useSavedDish(item.id);
+  const title = live?.name ?? t(item.key);
+  const [portions, setPortions] = useState(emptyPortions);
+  const [quantity, setQuantity] = useState(1);
+  const [error, setError] = useState<BasketAddError | null>(null);
+  const dish = useRef<HTMLElement>(null);
+  const footer = useRef<HTMLElement>(null);
+  const { count, subtotal } = useBasketContents();
+  const basket = useBasketSlide(dish, { footer, scrollContainer: presentation?.scrollContainer });
+  const { confirmAddition, confirmation } = useBasketConfirmation(basket.openBasket, !!basket.frame, presentation?.scrollContainer);
+  const dismiss = useEffectEvent(basket.closeBasket);
+  useEffect(() => {
+    if (!basket.open) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      dismiss();
+    }
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [basket.open]);
+  const extraCost = extras.reduce((sum, extra, i) => sum + portions[i] * extra.cents, 0);
+  const unit = price + extraCost;
+  const otherPizzas = menu.filter(product => product.id !== item.id);
+  // Offer one of each style, prioritising the richer options after adding salami.
+  const picks = (portions[1] ? [...menu.filter(entry => entry.spicy), ...otherPizzas] : otherPizzas)
+    .filter(product => product.id !== item.id)
+    .filter((product, index, list) => list.findIndex(other => pizzaTone(other.ingredients) === pizzaTone(product.ingredients)) === index)
+    .slice(0, 2);
 
+  function add(trigger: HTMLElement, product: MenuItem) {
+    const custom = product === item;
+    const line = custom && extraCost ? {
+      id: item.id, name: title, quantity, unitPrice: unit, extraCents: extraCost, removed: [],
+      toppings: extras.flatMap((extra, i) => portions[i] ? [`${t(extra.key)} ${extra.grams * portions[i]} g`] : []),
+    } : null;
+    const key = line ? configuredLineKey(line) : product.id;
+    const failure = line ? addBasketItems({}, [{ ...line, key }]) : addBasketItems({ [key]: custom ? quantity : 1 });
+    setError(failure);
+    if (!failure) confirmAddition(key, custom ? pizzaDropOrigin(trigger) : trigger.getBoundingClientRect());
+  }
+
+  return <motion.div className="main-tabs pantry-layout" data-basket-sliding={basket.style ? "" : undefined} style={basket.style}>
+    <SiteHeader openBasket={basket.openBasket} inactive={basket.open} />
+    <main className="catalog-layer pantry dish" ref={dish} inert={basket.open && !basket.hideCatalog} aria-hidden={basket.hideCatalog || undefined}>
+      <nav className="pantry-nav">
+        {presentation ? <button className="pantry-back" aria-label={back} onClick={presentation.close}><BackIcon /></button>
+          : <BackLink className="pantry-back" href="/menu" aria-label={back}
+            parents={["/", "/profile/favorites", "/payment", ...menu.filter(other => other !== item).map(other => "/menu/" + other.id)]}>
+            <BackIcon />
+          </BackLink>}
+        <button type="button" className="pantry-rating" aria-haspopup="dialog" onClick={() => setSheet("reviews")}>
+          <span>{dishReviews.map(({ key, avatar }) => <Image key={key} src={avatar} alt="" width={24} height={24} />)}</span>
+          <Star size={14} fill="currentColor" /> <b>{live?.rating ?? item.rating}</b> {t("reviewCount", { count: live?.ratingCount ?? item.ratings })} <ChevronRight size={14} />
+        </button>
+        <Like liked={liked} onToggle={toggleSaved} label={t("saveDish")} />
+      </nav>
+      <div className="catalog-surface">
+        <div className="main-tab-viewport">
+          <header className="pantry-hero" data-recipe={item.category}>
+            <Image className="pantry-glow" src={image} alt="" width={540} height={540} loading="eager" />
+            <AnimatedTitle data-long={title.length > 16 ? "very" : title.length > 12 ? "long" : undefined}>{title}</AnimatedTitle>
+            <p><button className="pantry-info" aria-haspopup="dialog" onClick={() => setSheet("info")}>
+              {t(`${item.key}Short`)} <Info size={13} />
+            </button></p>
+            <PizzaPreview image={image} portions={portions} scrollContainer={presentation?.scrollContainer} />
+          </header>
+          <Tabs selectedKey={tab} onSelectionChange={key => setTab(String(key))} className="pantry-panel">
+            <SlidingTabList label={title} className="pantry-tabs" value={tab}
+              items={[
+                ...(!dessert ? [["extras", t("extras")] as const] : []),
+                ["details", t("dishDetails")],
+                ["suggest", t("forYou")],
+              ]}>
+              {tab === "extras" ? (
+                live ? <DishOptions item={live} standalone={false} connectionFailed={failed} retry={retry} />
+                  : <ToppingControls portions={portions} setPortions={setPortions} />
+              ) : tab === "details" ? <DishDetails item={item} /> : <>
+                <div className="pantry-label"><h2>{t("recommend")}</h2>
+                  <Link href="/menu/?recommended=true">{t("seeAll")} <ChevronRight size={14} /></Link>
+                </div>
+                {picks.map(product => <div key={product.id} className="pantry-row">
+                  <Image alt="" src={product.image} width={56} height={56} />
+                  <Link href={`/menu/${product.id}/`}><h3>{t(product.key)}</h3><p>{money(product.price * 100)}</p></Link>
+                  <PressButton className="pantry-plus" aria-label={t("addDish", { name: t(product.key) })} onClick={e => add(e.currentTarget, product)}><Plus size={18}/></PressButton>
+                </div>)}
+              </>}
+            </SlidingTabList>
+          </Tabs>
+        </div>
+      </div>
+      <footer className="dish-purchase" ref={footer}>
+        {error && <p role="alert">{t(basketErrorKey[error], { max: maxLineQuantity })}</p>}
+        {(extraCost > 0 || count > 0) && <div className="pantry-summary">
+          <span>{extraCost > 0 && `${money(price)} + ${t("extraPrice", { price: money(extraCost) })}`}</span>
+          {count > 0 && <button aria-haspopup="dialog" aria-expanded={basket.open} {...basket.swipe}
+            onClick={event => {
+              basket.swipe.onClick(event);
+              if (!event.defaultPrevented) basket.openBasket();
+            }} aria-label={t("viewBasket")}><ShoppingBag size={15} />{count} · {money(subtotal * 100)}<ChevronRight size={14} /></button>}
+        </div>}
+        <div className="pantry-actions">
+          <RollingCounter start={1} min={1} max={maxLineQuantity} value={quantity} onChange={setQuantity}
+            label={t("quantity")} lessLabel={t("decrease")} moreLabel={t("increase")} />
+          <PressButton className="primary-action" onClick={e => add(e.currentTarget, item)}>
+            {t("addToBasket")} <strong aria-live="polite" key={unit * quantity}>{money(unit * quantity)}</strong>
+          </PressButton>
+        </div>
+      </footer>
+      {sheet === "reviews" && <BottomSheet className="reviews-sheet" title={t("reviewTitle")}
+        closeLabel={t("close")} onClose={() => setSheet(null)}>
+        <ReviewsContent dish={item} />
+      </BottomSheet>}
+      {sheet === "info" && <BottomSheet title={title} fitContent closeLabel={t("close")} onClose={() => setSheet(null)}>
+        {() => <div className="pantry-facts">
+          <p>{t(`${item.key}Description`)}</p>
+          <dl>
+            <div><dt>{t("crust")}</dt><dd>{t("crisp")}</dd></div>
+            {item.originalPrice !== undefined && <div><dt>{t("promo")}</dt><dd><del>{money(item.originalPrice * 100)}</del> {money(price)}</dd></div>}
+          </dl>
+        </div>}
+      </BottomSheet>}
+    </main>
+    <SiteFooter inactive={basket.open} />
+    {!basket.frame && confirmation}
+    {(basket.frame || basket.warm) && <BasketPreview parked={!basket.frame} open={basket.open} view={basket.view} onViewChange={basket.setView}
+      swipe={basket.swipe} close={basket.closeBasket} />}
+  </motion.div>;
+}

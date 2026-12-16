@@ -121,6 +121,8 @@ export function Like({
   liked,
   onToggle,
   label,
+  className = "",
+  iconOnly = false,
   /* how the like lands */
   effect = "Bloom",
   /* how far the particles fly, 0..100 */
@@ -132,6 +134,8 @@ export function Like({
   liked: boolean;
   onToggle: () => void;
   label: string;
+  className?: string;
+  iconOnly?: boolean;
   effect?: string;
   burst?: number;
   color?: string;
@@ -154,7 +158,7 @@ export function Like({
   };
 
   return (
-    <MotionConfig reducedMotion="user"><div className="lk-frame">
+    <MotionConfig reducedMotion="user"><div className={`lk-frame ${className}`}>
       <button
         type="button"
         className="lk"
@@ -163,12 +167,12 @@ export function Like({
         data-fx={fx}
         aria-pressed={liked}
         aria-label={label}
-        style={{ height: H, "--r": `${r}px`, "--lk-on": ink ? "var(--fill-on, var(--ink))" : RED } as React.CSSProperties}
+        style={{ height: iconOnly ? "100%" : H, "--r": `${r}px`, "--lk-on": ink ? "var(--fill-on, var(--ink))" : RED } as React.CSSProperties}
         onClick={press}
       >
         <span className="lk-heart">
           {/* keyed by the press, so every like plays once */}
-          <span key={liked ? `on${beat}` : "off"} className="lk-glyph" data-on={liked || undefined}>
+          <span key={liked ? `on${beat}` : "off"} className="lk-glyph" data-on={liked && beat > 0 || undefined}>
             <Heart aria-hidden="true" size={20} fill={liked ? "currentColor" : "none"} />
           </span>
           {liked && beat > 0 && fly > 0 && (
@@ -177,7 +181,7 @@ export function Like({
             </span>
           )}
         </span>
-        <AnimatePresence initial={false}>{count > 0 && <motion.span initial={{ width: 0, opacity: 0 }} animate={{ width: "auto", opacity: 1 }} exit={{ width: 0, opacity: 0 }} style={{overflow: "hidden"}}><Roll value={count} up={liked} /></motion.span>}</AnimatePresence>
+        {!iconOnly && <AnimatePresence initial={false}>{count > 0 && <motion.span initial={{ width: 0, opacity: 0 }} animate={{ width: "auto", opacity: 1 }} exit={{ width: 0, opacity: 0 }} style={{overflow: "hidden"}}><Roll value={count} up={liked} /></motion.span>}</AnimatePresence>}
       </button>
     </div></MotionConfig>
   );

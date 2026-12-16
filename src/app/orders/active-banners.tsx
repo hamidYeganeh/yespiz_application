@@ -1,12 +1,13 @@
 "use client";
+import { shoppingStorage } from "@/lib/app-entry";
 import { Button, Card } from "@heroui/react";
 import { MapPin, X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useTranslations, useFormatter } from "next-intl";
-import { useProfileValue } from "../profile/profile-data";
-import { sampleOrders, type StoredOrder } from "./order-data";
-import { orderHref } from "./order-href";
+import { useOrders } from "./use-order";
+import type { StoredOrder } from "./order-data";
+import { orderHref, orderNumber } from "./order-href";
 import Link from "next/link";
 function subscribe(listener: () => void) {
   window.addEventListener("storage", listener);
@@ -23,8 +24,8 @@ function Banner({ order }: { order: StoredOrder }) {
   const active = useSyncExternalStore(
     subscribe,
     () =>
-      localStorage.getItem("yespiz-cancelled-" + order.reference) !== "yes" &&
-      localStorage.getItem("yespiz-delivered-" + order.reference) !== "yes",
+      shoppingStorage().getItem("yespiz-cancelled-" + order.reference) !== "yes" &&
+      shoppingStorage().getItem("yespiz-delivered-" + order.reference) !== "yes",
     () => false,
   );
   if (!active) return null;
@@ -33,7 +34,7 @@ function Banner({ order }: { order: StoredOrder }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <strong>
-            {t("orderList.active")} · #{order.reference}
+            {t("orderList.active")} · #{orderNumber(order.reference)}
           </strong>
           <p>
             {t("orderList.items", {
@@ -79,10 +80,10 @@ export function ActiveOrders() {
 
 
 function DemoActiveOrders() {
-  const [orders, , ready] = useProfileValue<StoredOrder[]>("orders", []);
+  const { orders, ready } = useOrders();
   return (
     ready &&
-    [...orders, ...sampleOrders]
+    orders
       .filter((o) => (o.status ?? "active") === "active")
       .map((o) => <Banner key={o.reference} order={o} />)
   );

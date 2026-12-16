@@ -54,8 +54,8 @@
 
 /* the heart is gone while the bloom happens, then springs in
    from nothing, red, past its size and back */
+.lk[data-liked] .lk-glyph { color: var(--lk-on); }
 .lk-glyph[data-on] {
-  color: var(--lk-on);
   /* the default landing: squeeze, swell past its size, settle */
   animation: lk-pop 520ms cubic-bezier(0.3, 1.5, 0.4, 1) both;}
 
@@ -141,10 +141,7 @@
 .lk-comma { line-height: 1.25em; }
 
 @media (prefers-reduced-motion: reduce) {
-  .lk-glyph[data-on], .lk-bloom, .lk-spoke i, .lk-fw, .lk-fw i { animation: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
+  .lk-glyph[data-on], .lk[data-fx="Bloom"] .lk-glyph[data-on] { animation: none; }
   .lk-burst { display: none; }
   .lk, .lk-digit { transition: none; }
 }

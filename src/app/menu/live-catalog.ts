@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 export type LiveItem = { id: string; name?: string; price: number; available: boolean; image?: string; ingredients: string[]; allergens: string[];
   category?: string; rating: number; ratingCount: number;
   sizes: { id: string; price: number }[]; addOns: { id: string; name?: string; price: number }[]; removable: string[] };
@@ -16,7 +14,7 @@ export function catalogImage(item: LiveItem) {
     ? item.image : undefined;
 }
 
-export function useLiveCatalogState(_autoRefresh = false): { items: LiveItem[] | null; failed: boolean; retry: () => void } {
+export function useLiveCatalogState(): { items: LiveItem[] | null; failed: boolean; retry: () => void } {
   return { items: null, failed: false, retry: () => {} };
 }
 

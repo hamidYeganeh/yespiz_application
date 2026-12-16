@@ -1,49 +1,63 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import Link from "next/link";
-import { Button, Card, TextArea } from "@heroui/react";
-import { useLocale } from "next-intl";
-import { orderHref } from "../order-href";
+import { shoppingStorage } from "@/lib/app-entry";
+import { useState } from "react";
+import { BottomSheet } from "@/components/ui/xevrion-stacked-drawer";
+import { Button, TextArea } from "@heroui/react";
+import { Check, Star } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { orderNumber } from "../order-href";
+import { useOrder } from "../use-order";
+import "./review.css";
 
-type Review = { rating: number; text: string; published: boolean };
-export function OrderReviewForm() {
-  const query = useSearchParams();
-  const de = useLocale().startsWith("de");
-  const order = query.get("order") ?? "";
-  const [rating, rate] = useState(0);
-  const [text, write] = useState("");
-  const [ready, setReady] = useState(false);
-  const [busy, setBusy] = useState(false);
+type Review = { rating: number; text: string };
+
+function savedReview(order: string): Review {
+  try {
+    const saved: Review | null = JSON.parse(shoppingStorage().getItem("yespiz-review-" + order) ?? "null");
+    if (saved && saved.rating >= 1 && saved.rating <= 5 && typeof saved.text === "string") return saved;
+    const legacy = JSON.parse(shoppingStorage().getItem("yespiz.profile.order-reviews") ?? "{}");
+    return { rating: 0, text: typeof legacy[order] === "string" ? legacy[order] : "" };
+  } catch { return { rating: 0, text: "" }; }
+}
+
+export function OrderReviewSheet({ reference, onClose }: { reference: string; onClose: () => void }) {
+  const t = useTranslations("Application");
+  const { order, ready, status } = useOrder(reference);
+  const [initial] = useState(() => savedReview(reference));
+  const [rating, rate] = useState(initial.rating);
+  const [text, write] = useState(initial.text);
   const [saved, setSaved] = useState(false);
-  const [error, fail] = useState("");
-  useEffect(() => {
-    let current = true;
-    setReady(false); setSaved(false); fail("");
-    try {
-      const review: Review | null = JSON.parse(localStorage.getItem("yespiz-review-" + order) ?? "null");
-      rate(review?.rating ?? 0); write(review?.text ?? "");
-    } catch { rate(0); write(""); }
-    setReady(true);
-    return () => { current = false; };
-  }, [order]);
-  return <main className="checkout order-receipt review-form"><header><Link href={orderHref(order)}>{de ? "Bestellung" : "Order details"}</Link></header>
-    <Card className="checkout-card"><Card.Content><h1>{de ? "Bestellung bewerten" : "Review your order"}</h1>
-      <small className="receipt-reference">{order}</small>
-      {error && <p role="alert">{error}</p>}
-      {!ready && !error && <p role="status">{de ? "Wird geladen …" : "Loading…"}</p>}
-      {ready && <form onSubmit={async e => {
-        e.preventDefault(); setBusy(true); fail(""); setSaved(false);
-        try { localStorage.setItem("yespiz-review-" + order, JSON.stringify({ rating, text: text.trim() })); setSaved(true); }
-        catch (e) { fail(e instanceof Error ? e.message : "Could not save review."); }
-        finally { setBusy(false); }
-      }} onChange={() => setSaved(false)}>
-        <fieldset><legend>{de ? "Deine Bewertung" : "Your rating"}</legend><div className="review-stars">
-          {[1,2,3,4,5].map(n => <label key={n} data-lit={n <= rating}><input type="radio" name="rating" required checked={rating === n} onChange={() => rate(n)} aria-label={n + (de ? " von 5" : " out of 5")}/><span aria-hidden="true">★</span></label>)}
-        </div></fieldset>
-        <label>{de ? "Dein Kommentar" : "Your review"}<TextArea rows={4} required maxLength={2000} value={text} onChange={e => write(e.target.value)}/></label>
-        <Button type="submit" isDisabled={busy || !rating || !text.trim()}>{de ? "Bewertung speichern" : "Save review"}</Button>
-        {saved && <p role="status">{de ? "Auf diesem Gerät gespeichert." : "Review saved on this device."}</p>}
+  const [error, fail] = useState(false);
+
+  return <BottomSheet title={t(initial.rating ? "orderList.edit" : "orderList.review")}
+    className="review-sheet" fitContent closeLabel={t("checkout.close")} onClose={onClose}>
+    {close => !ready || !order || status !== "completed"
+      ? <p role="status">{t(ready ? "orderList.reviewUnavailable" : "orderList.loading")}</p>
+      : <form onSubmit={event => {
+        event.preventDefault();
+        if (!rating || saved) return;
+        try {
+          shoppingStorage().setItem("yespiz-review-" + reference, JSON.stringify({ rating, text: text.trim() }));
+          fail(false);
+          setSaved(true);
+        } catch { fail(true); }
+      }} onChange={() => { setSaved(false); fail(false); }}>
+        <fieldset>
+          <legend>{t("home.activeOrder", { reference: orderNumber(reference) })} · {t("orderList.rating")}</legend>
+          <div className="review-stars">
+            {[1, 2, 3, 4, 5].map(n => <label key={n} data-lit={n <= rating}>
+              <input type="radio" name="rating" value={n} required checked={rating === n}
+                onChange={() => rate(n)} aria-label={t("orderList.stars", { rating: n })} />
+              <Star size={24} aria-hidden="true" />
+            </label>)}
+          </div>
+        </fieldset>
+        <TextArea rows={3} maxLength={2000} value={text} onChange={event => write(event.target.value)}
+          aria-label={t("orderList.comment")} placeholder={t("orderList.comment")} />
+        {error && <p role="alert">{t("orderList.reviewSaveError")}</p>}
+        {saved && <p role="status"><Check size={18} />{t("orderList.reviewSaved")}</p>}
+        {saved ? <Button key="close" type="button" fullWidth onPress={close}>{t("checkout.close")}</Button>
+          : <Button key="save" fullWidth type="submit" isDisabled={!rating}>{t("orderList.save")}</Button>}
       </form>}
-    </Card.Content></Card></main>;
+  </BottomSheet>;
 }

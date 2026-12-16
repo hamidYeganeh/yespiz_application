@@ -1,7 +1,7 @@
 "use client";
 // Adapted from Bencho (MIT), https://bencho.dev/licence
 import "./rolling-counter.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Minus, Plus } from "@/shared/icons/icon";
 
 /* ══ Rolling counter ══════════════════════════════════════
@@ -128,16 +128,19 @@ export function RollingCounter({
   blur = 50,
   /* the slab's corner, px */
   corner = 16,
-  start = 95, max = MAX, value: externalValue, onChange, lessLabel = "Less", moreLabel = "More", label = "Quantity",
+  icons,
+  start = 95, min = 0, max = MAX, value: externalValue, onChange, lessLabel = "Less", moreLabel = "More", label = "Quantity",
 }: {
   bounce?: number;
   stagger?: number;
   blur?: number;
   corner?: number;
+  icons?: { less: ReactNode; more: ReactNode };
   start?: number;
+  min?: number;
   max?: number;
   value?: number;
-  onChange?: (value: number) => void;
+  onChange?: (value: number) => boolean | void;
   lessLabel?: string;
   moreLabel?: string;
   label?: string;
@@ -154,7 +157,7 @@ export function RollingCounter({
   );
   const raf = useRef(0);
   const knobs = useRef({ bounce, stagger, blur });
-  knobs.current = { bounce, stagger, blur };
+  useEffect(() => { knobs.current = { bounce, stagger, blur }; }, [bounce, stagger, blur]);
 
   /* ── paint ─────────────────────────────────────────────── */
   const paint = () => {
@@ -209,11 +212,11 @@ export function RollingCounter({
   /* ── the one way the number changes ────────────────────── */
   const bump = (n: number, sync = false) => {
     if (!sync && n > 0 && val.current >= max) return;
-    const v = sync ? val.current + n : clamp(val.current + n, 0, max);
+    const v = sync ? val.current + n : clamp(val.current + n, min, max);
     if (v === val.current) return;
+    if (!sync && onChange?.(v) === false) return;
     val.current = v;
     setValue(v);
-    if (!sync) onChange?.(v);
     const now = performance.now();
     cols.current.forEach((c, p) => {
       const to = Math.floor(v / 10 ** p);
@@ -231,9 +234,10 @@ export function RollingCounter({
     else run();
   };
 
-  useEffect(() => {
-    if (externalValue !== undefined && externalValue !== val.current) bump(externalValue - val.current, true);
-  }, [externalValue]);
+  const syncValue = useEffectEvent((next: number | undefined) => {
+    if (next !== undefined && next !== val.current) bump(next - val.current, true);
+  });
+  useEffect(() => { syncValue(externalValue); }, [externalValue]);
 
   /* ── holding a button ──────────────────────────────────── */
   const hold = useRef({ t: 0, since: 0 });
@@ -300,6 +304,7 @@ export function RollingCounter({
   };
 
   const shown = Math.max(1, String(value).length);
+  const places = Math.min(PLACES, Math.max(shown, String(max).length));
   const r = clamp(corner, 0, H / 2);
   const inner = Math.max(0, r - PAD);
 
@@ -312,20 +317,21 @@ export function RollingCounter({
         type="button"
         className="rct-btn"
         aria-label={lessLabel}
+        aria-disabled={value <= min}
         onPointerDown={(e) => { if (e.isPrimary && e.button === 0) press(-1); }}
         onPointerUp={release}
         onPointerLeave={release}
         onPointerCancel={release}
         onClick={(e) => { if (e.detail === 0) bump(-1); }}
       >
-        <Minus size={16} />
+        {icons?.less ?? <Minus size={16} />}
       </button>
 
       <div
         className="rct-num"
         role="spinbutton"
         aria-valuenow={value}
-        aria-valuemin={0}
+        aria-valuemin={min}
         aria-valuemax={Math.max(max, value)}
         aria-label={label}
         tabIndex={0}
@@ -338,13 +344,13 @@ export function RollingCounter({
         onPointerUp={onUp}
         onPointerCancel={() => { drag.current = null; }}
       >
-        {Array.from({ length: PLACES }, (_, i) => {
-          const p = PLACES - 1 - i;
+        {Array.from({ length: places }, (_, i) => {
+          const p = places - 1 - i;
           return (
             <span key={p} className="rct-pair" aria-hidden="true">
               <span className="rct-col" data-on={p < shown || undefined}>
                 <span className="rct-strip" ref={(el) => { strips.current[p] = el as HTMLDivElement | null; }}>
-                  {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d, j) => <span key={j}>{d}</span>)}
+                  {"0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n0"}
                 </span>
               </span>
               {p === 3 && <span className="rct-sep" data-on={shown > 3 || undefined}>,</span>}
@@ -357,13 +363,14 @@ export function RollingCounter({
         type="button"
         className="rct-btn"
         aria-label={moreLabel}
+        aria-disabled={value >= max}
         onPointerDown={(e) => { if (e.isPrimary && e.button === 0) press(1); }}
         onPointerUp={release}
         onPointerLeave={release}
         onPointerCancel={release}
         onClick={(e) => { if (e.detail === 0) bump(1); }}
       >
-        <Plus size={16} />
+        {icons?.more ?? <Plus size={16} />}
       </button>
     </div>
   );

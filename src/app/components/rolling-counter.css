@@ -73,12 +73,10 @@
 .rct-col[data-on] { width: 0.64em; opacity: 1; }
 
 .rct-strip {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  will-change: transform;}
-
-.rct-strip > span { height: var(--rct-cell); }
+  display: block;
+  white-space: pre;
+  text-align: center;
+  line-height: var(--rct-cell);}
 
 .rct-sep {
   width: 0;

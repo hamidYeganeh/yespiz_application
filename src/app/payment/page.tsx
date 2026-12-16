@@ -3,7 +3,7 @@ import { PaymentFlow } from "./payment-flow";
 
 export async function generateMetadata() {
   const t = await getTranslations("Application.checkout");
-  return { title: `Yespiz · ${t("title")}` };
+  return { title: `Yespiz · ${t("checkoutTitle")}` };
 }
 
 export default function PaymentPage() {

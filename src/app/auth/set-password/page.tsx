@@ -1,2 +1,2 @@
 import AuthFlow from "../auth-flow";
-export default function Page() { return <AuthFlow initialStep="password" />; }
+export default function Page() { return <AuthFlow initialStep="email" />; }

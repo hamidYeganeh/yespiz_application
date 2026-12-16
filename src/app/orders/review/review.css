@@ -1,0 +1,27 @@
+.review-sheet form { display: grid; gap: 1rem; }
+.review-sheet legend, .review-sheet p { font-size: .875rem; color: var(--muted); }
+.review-sheet [role="alert"] { color: var(--danger); }
+.review-sheet [role="status"] { display: flex; align-items: center; gap: .5rem; }
+.review-sheet [role="status"] svg { color: var(--focus); }
+.review-stars { display: flex; gap: .5rem; margin-top: .75rem; }
+.review-stars label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  height: 3.25rem;
+  background: var(--surface-secondary);
+  color: var(--muted);
+  border-radius: 1.125rem;
+}
+.review-stars input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.review-stars label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.review-stars label[data-lit=true] { background: var(--accent); color: var(--accent-foreground); }
+.review-stars [data-lit=true] svg { fill: currentColor; }
+.review-sheet textarea { width: 100%; min-height: 7rem; padding: 1rem 1.125rem; line-height: 1.5; resize: none; color: var(--field-foreground); }
+.review-sheet .button { min-height: 3.25rem; border-radius: 999px; }
+@media (prefers-reduced-motion: no-preference) {
+  .review-stars label { transition: background-color .18s ease, color .18s ease; }
+  .review-stars [data-lit=true] svg { animation: rating-in .28s ease-out; }
+  @keyframes rating-in { from { scale: .75; rotate: -12deg; } 60% { scale: 1.14; } }
+}

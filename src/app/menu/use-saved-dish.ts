@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useSyncExternalStore } from "react";
+import { shoppingStorage } from "@/lib/app-entry";
+import { useSyncExternalStore } from "react";
 
 import { menu } from "./[id]/catalog";
-import { signInHref } from "@/lib/sign-in-return";
 
 function subscribeSaved(listener: () => void) {
   window.addEventListener("storage", listener);
@@ -15,24 +15,25 @@ function subscribeSaved(listener: () => void) {
 
 export function useSavedDish(id: string) {
   const key = `yespiz-saved-${id}`;
-  const saved = useSyncExternalStore(subscribeSaved, () => localStorage.getItem(key) === "1", () => false);
+  const saved = useSyncExternalStore(subscribeSaved, () => shoppingStorage().getItem(key) === "1", () => false);
   return [saved, () => toggleSavedDish(id)] as const;
 }
 
 export function toggleSavedDish(id: string) {
     
     const key = `yespiz-saved-${id}`;
-    if (localStorage.getItem(key) === "1") localStorage.removeItem(key);
-    else localStorage.setItem(key, "1");
+    if (shoppingStorage().getItem(key) === "1") shoppingStorage().removeItem(key);
+    else shoppingStorage().setItem(key, "1");
     window.dispatchEvent(new Event("dish-saved"));
 }
 
 function savedIds() {
-  return menu.filter(({id}) => localStorage.getItem("yespiz-saved-" + id) === "1").map(({id}) => id).join(",");
+  return menu.filter(({id}) => shoppingStorage().getItem("yespiz-saved-" + id) === "1").map(({id}) => id).join(",");
 }
 
 export function useSavedDishIds() {
-  const ids = useSyncExternalStore(subscribeSaved, savedIds, () => "");
+  const ids = useSyncExternalStore(subscribeSaved, savedIds, () => null);
+  if (ids === null) return null;
   return ids ? ids.split(",") : [];
 }
 

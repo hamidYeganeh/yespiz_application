@@ -1,0 +1,101 @@
+html:has(dialog.stacked-drawer[open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+[data-sheet-pushed] {
+  transform-origin: center var(--sheet-origin, 0px);
+  border-radius: 40px;
+  overflow: clip;
+}
+
+dialog.stacked-drawer {
+  position: fixed;
+  inset: 0 0 auto;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: none;
+  overflow: clip;
+  background: transparent;
+  color: var(--surface-foreground);
+  --sheet-gutter: clamp(16px, 5vw, 24px);
+}
+
+dialog.stacked-drawer::backdrop { background: transparent; }
+
+.stacked-drawer-scrim {
+  position: absolute;
+  inset: 0;
+  background: black;
+  pointer-events: none;
+}
+
+.stacked-drawer-panel {
+  position: absolute;
+  inset: max(var(--sheet-top), env(safe-area-inset-top)) 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, var(--app-width));
+  margin-inline: auto;
+  border-radius: 28px 28px 0 0;
+  background: var(--surface);
+  outline: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent);
+  overflow: clip;
+}
+
+.stacked-drawer-panel[data-fit-content] {
+  top: auto;
+  max-height: calc(100% - max(var(--sheet-top), env(safe-area-inset-top)) + var(--sheet-overdrag));
+}
+.stacked-drawer-panel[data-fit-content] > .stacked-drawer-body { flex: 0 1 auto; }
+
+.stacked-drawer-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  padding: 23px var(--sheet-gutter) 12px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.stacked-drawer-head:active { cursor: grabbing; }
+.stacked-drawer-handle {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  translate: -50% 0;
+  width: 44px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 22%, transparent);
+}
+.stacked-drawer-head h2 { font-size: 1.26rem; font-weight: 750; letter-spacing: -.035em; }
+.stacked-drawer-head button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  background: var(--surface-secondary);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.stacked-drawer-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px var(--sheet-gutter) max(16px, calc(env(safe-area-inset-bottom) + 8px));
+  scroll-padding-block: 12px 90px;
+}

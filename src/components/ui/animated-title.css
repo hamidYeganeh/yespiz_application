@@ -1,0 +1,21 @@
+@media (prefers-reduced-motion: no-preference) {
+  .animated-title > span {
+    display: inline-block;
+    max-width: 100%;
+  }
+  .animated-title > span > span {
+    display: inline-block;
+    transform-origin: 50% 65%;
+  }
+  .animated-title[data-motion="waiting"] { opacity: 0; }
+  .animated-title[data-motion="playing"] > span > span {
+    animation: title-letter-bounce 340ms ease-in backwards;
+  }
+}
+
+@keyframes title-letter-bounce {
+  from { opacity: 0; transform: scale(.38); }
+  52% { opacity: 1; transform: scale(1.16); animation-timing-function: ease-out; }
+  78% { transform: scale(.96); animation-timing-function: ease-in-out; }
+  to { transform: scale(1); }
+}

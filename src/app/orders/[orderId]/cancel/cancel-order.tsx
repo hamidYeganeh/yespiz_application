@@ -1,63 +1,113 @@
 "use client";
 
-import { Button, Radio, RadioGroup, Sheet, TextArea } from "@heroui/react";
-import { ChevronLeft } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { BackLink } from "../../../components/back-link";
-import { PageTransition } from "../../../components/page-transition";
-import { useProfileValue } from "../../../profile/profile-data";
-import { orderHref } from "../../order-href";
-import { sampleOrders, type StoredOrder } from "../../order-data";
+import { BottomSheet } from "@/components/ui/xevrion-stacked-drawer";
+import { shoppingStorage } from "@/lib/app-entry";
+import { Button, TextArea } from "@heroui/react";
+import { Check, Clock3, Copy, MapPin, MessageSquareText, PhoneOff, Pizza, ShoppingBag, Undo2 } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
+import { orderNumber } from "../../order-href";
+import { orderStatus, useOrder } from "../../use-order";
 import "./cancel.css";
 
-const reasons = ["wait", "contact", "destination", "pickup", "address", "price", "changed", "other"] as const;
+const reasons = [
+  ["wait", Clock3], ["address", MapPin], ["items", ShoppingBag],
+  ["duplicate", Copy], ["contact", PhoneOff], ["changed", Undo2], ["other", MessageSquareText],
+] as const;
 
-export function CancelOrder({orderId}: {orderId:string}) {
-  const t = useTranslations("Application.cancellation");
-  const router = useRouter();
+export function CancelOrderSheet({ orderId, onClose, onCancelled }: {
+  orderId: string;
+  onClose: () => void;
+  onCancelled: () => void;
+}) {
+  const t = useTranslations("Application");
+  const format = useFormatter();
+  const { order, ready, status } = useOrder(orderId);
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
-  const [done, setDone] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
-  const [orders,,ready] = useProfileValue<StoredOrder[]>("orders", []);
-  const order = [...orders, ...sampleOrders].find(item => item.reference === orderId);
-  const key = "yespiz-cancelled-" + orderId;
-  function canCancel() {
-    return order && (order.status ?? "active") === "active" && localStorage.getItem(key) !== "yes"
-      && localStorage.getItem("yespiz-delivered-" + orderId) !== "yes";
+  const noteField = useRef<HTMLTextAreaElement>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState("");
+  const keep = useRef(false);
+  const submitted = useRef(false);
+  const eligible = ready && order && status === "active";
+  const valid = reason !== "" && (reason !== "other" || note.trim() !== "");
+  const unavailable = t(ready ? "cancellation.unavailable" : "orderList.loading");
+  const closeLabel = t("checkout.close");
+
+  useEffect(() => {
+    if (reason !== "other") return;
+    // The drawer's scroll padding also leaves room for Continue below the field.
+    noteField.current?.scrollIntoView({
+      block: "nearest",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }, [reason]);
+
+  function confirm() {
+    if (!eligible || !valid || submitted.current) return;
+    const key = "yespiz-cancelled-" + orderId;
+    try {
+      const storage = shoppingStorage();
+      if (orderStatus(order, Date.now()) !== "active") {
+        setError(t("cancellation.unavailable"));
+        return;
+      }
+      storage.setItem(key + "-reason", JSON.stringify({ reason, note: reason === "other" ? note.trim() : "" }));
+      storage.setItem(key + "-at", String(Date.now()));
+      storage.setItem(key, "yes");
+    } catch {
+      setError(t("cancellation.failed"));
+      return;
+    }
+    submitted.current = true;
+    window.dispatchEvent(new Event("order-cancelled"));
+    onCancelled();
   }
-  const eligible = ready && (done || (!unavailable && canCancel()));
-  function finish() {
-    router.replace("/orders?tab=cancelled", {transitionTypes:["nav-back"]});
-  }
-  return <PageTransition effect="slide"><main className="cancel-screen">
-    <header><BackLink href="/orders" parents={[orderHref(orderId).split("?")[0]]} aria-label={t("back")}><ChevronLeft /></BackLink><h1>{t("title")}</h1></header>
-    {ready && !eligible && <p role="status">{t("unavailable")}</p>}
-    {eligible && <form onSubmit={event => {
-      event.preventDefault();
-      if (!canCancel()) {setUnavailable(true); return;}
-      if (!reason || (reason === "other" && !note.trim())) return;
-      localStorage.setItem(key + "-reason", JSON.stringify({reason, note:reason === "other" ? note.trim() : ""}));
-      localStorage.setItem(key + "-at", String(Date.now()));
-      localStorage.setItem(key, "yes");
-        
-      window.dispatchEvent(new Event("order-cancelled"));
-      setDone(true);
-    }}>
-      <p id="reason-label">{t("prompt")}</p>
-      <RadioGroup aria-labelledby="reason-label" value={reason} onChange={setReason} className="cancel-reasons">
-        {reasons.map(value => <Radio key={value} value={value}><Radio.Control><Radio.Indicator /></Radio.Control><Radio.Content>{t(value)}</Radio.Content></Radio>)}
-      </RadioGroup>
-      {reason === "other" && <TextArea aria-label={t("other")} placeholder={t("details")} value={note} maxLength={1000} onChange={event => setNote(event.target.value)} />}
-      <Button type="submit" isDisabled={done || !reason || (reason === "other" && !note.trim())}>{t("title")}</Button>
-    </form>}
-    <Sheet placement="bottom" isOpen={done} onOpenChange={open => {if (!open) finish();}}>
-      <Sheet.Backdrop><Sheet.Content className="cancel-result"><Sheet.Dialog>
-        <Sheet.Handle/><Sheet.CloseTrigger/><Sheet.Header><Sheet.Heading>{t("done")}</Sheet.Heading></Sheet.Header>
-        <Sheet.Body>{t("thanks")}</Sheet.Body><Sheet.Footer><Button fullWidth onPress={finish}>OK</Button></Sheet.Footer>
-      </Sheet.Dialog></Sheet.Content></Sheet.Backdrop>
-    </Sheet>
-  </main></PageTransition>;
+
+  return <BottomSheet fitContent className="cancel-sheet" title={t("cancellation.title")}
+    closeLabel={closeLabel} onClose={onClose}>
+    {close => <>
+      {!eligible ? <p role="status">{unavailable}</p> : <>
+        <fieldset className="cancel-reasons">
+          <legend>{t("cancellation.prompt")}</legend>
+          {reasons.map(([value, Icon]) => <label key={value}>
+            <input type="radio" name="cancel-reason" value={value}
+              checked={reason === value} onChange={() => setReason(value)} />
+            <Icon size={18} aria-hidden="true" />
+            {t(`cancellation.${value}`)}
+            <span aria-hidden="true"><Check size={14} strokeWidth={3} /></span>
+          </label>)}
+        </fieldset>
+        {reason === "other" && <TextArea ref={noteField} aria-label={t("cancellation.other")} placeholder={t("cancellation.details")}
+          value={note} rows={3} maxLength={1000} required onChange={event => setNote(event.target.value)} />}
+        <Button fullWidth isDisabled={!valid} aria-haspopup="dialog" onPress={() => setConfirming(true)}>
+          {t("checkout.continue")}
+        </Button>
+      </>}
+      {confirming && <BottomSheet fitContent className="cancel-sheet" title={t("order.confirm")}
+        closeLabel={closeLabel} onClose={() => {
+          setConfirming(false);
+          setError("");
+          if (keep.current) close();
+        }}>
+        {closeConfirm => <>
+          {eligible ? <>
+            <div className="cancel-summary">
+              <Pizza size={20} aria-hidden="true" />
+              <strong>{t("home.activeOrder", { reference: orderNumber(orderId) })}</strong>
+              <b>{format.number(order.total, { style: "currency", currency: "EUR", minimumFractionDigits: 0 })}</b>
+            </div>
+            <p>{t("cancellation.warning")}</p>
+            {error && <p role="alert">{error}</p>}
+            <Button fullWidth variant="danger" onPress={confirm}>{t("cancellation.title")}</Button>
+          </> : <p role="status">{unavailable}</p>}
+          <Button fullWidth onPress={() => {
+            keep.current = true;
+            closeConfirm();
+          }}>{eligible ? t("order.keep") : closeLabel}</Button>
+        </>}
+      </BottomSheet>}
+    </>}
+  </BottomSheet>;
 }

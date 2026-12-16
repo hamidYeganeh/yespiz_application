@@ -1,0 +1,348 @@
+.catalog-basket-backdrop {
+  position: fixed;
+  z-index: 15;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.catalog-basket-backdrop:disabled { pointer-events: none; }
+html[data-android] :is(.dock-basket, .catalog-basket-backdrop, .pantry-summary button[aria-expanded]) {
+  touch-action: none;
+}
+
+/* Keep the warm sheet laid out, outside the visible and interactive viewport. */
+html[data-android] .catalog-basket-preview[data-parked] {
+  pointer-events: none;
+  visibility: hidden;
+  transform: translate3d(0, var(--basket-park), 0);
+}
+html[data-android] .main-tabs {
+  --basket-top: min(18dvh, clamp(48px, 8dvh, 76px));
+  --basket-travel: calc(100dvh - var(--basket-top));
+  --basket-corner-size: clamp(1.75rem, 9vw, 2.75rem);
+  --basket-park: calc(var(--basket-travel) + var(--basket-corner-size));
+}
+/* Leave the last visible row in the peek, even at the end of the page. */
+html[data-android] .main-tabs > .catalog-layer {
+  --basket-page-lift: max(0px, calc(var(--basket-travel) - var(--purchase-height,
+    calc(var(--feed-stack, 6rem) + 1rem + env(safe-area-inset-bottom)))));
+}
+html[data-android] .catalog-basket-backdrop {
+  height: var(--basket-top);
+  background: linear-gradient(transparent, #000c);
+}
+/* Keep the shield over the viewport as the shaded edge moves up with the page. */
+html[data-android] .catalog-basket-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: -100dvh 0;
+}
+html[data-android] .main-tabs > .catalog-basket-preview {
+  --basket-progress: 1;
+  --corner: var(--basket-corner-size);
+  --basket-handoff: 0px;
+  --basket-icon-progress: 1;
+}
+html[data-android] .main-tabs > .catalog-basket-preview::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--corner)) 0 auto;
+  height: var(--corner);
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 100% 0, transparent calc(var(--corner) - 1px), var(--basket-bg) var(--corner)) left / var(--corner) 100% no-repeat,
+    radial-gradient(circle at 0 0, transparent calc(var(--corner) - 1px), var(--basket-bg) var(--corner)) right / var(--corner) 100% no-repeat;
+}
+
+.catalog-basket-preview {
+  position: fixed;
+  z-index: 16;
+  inset: var(--basket-top) 0 0;
+  width: min(100%, var(--app-width));
+  margin-inline: auto;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  --basket-inset: clamp(.85rem, 3.5vw, 1.5rem);
+  --basket-bottom: calc(.85rem + env(safe-area-inset-bottom));
+  --close-size: 3rem;
+  padding: 0 var(--basket-inset) var(--basket-bottom);
+  --basket-remaining: calc(var(--basket-travel) * (1 - var(--basket-progress)));
+  transform: translate3d(0, var(--basket-remaining), 0);
+  color-scheme: dark;
+  background: var(--basket-bg);
+  color: var(--basket-ink);
+  --foreground: var(--basket-ink);
+  --surface: var(--basket-bg);
+  --surface-foreground: var(--basket-ink);
+  --surface-secondary: var(--basket-card);
+  --surface-secondary-foreground: var(--basket-ink);
+  --muted: var(--basket-muted);
+  --separator: var(--basket-divider);
+  --focus: var(--basket-focus);
+  --danger: var(--basket-danger);
+  cursor: grab;
+  touch-action: none;
+}
+
+.catalog-basket-handle {
+  display: grid;
+  width: 100%;
+  min-height: 2rem;
+  place-items: center;
+  color: var(--basket-muted);
+  cursor: grab;
+  touch-action: none;
+}
+.catalog-basket-handle svg { opacity: .7; }
+.catalog-basket-header { padding: 0 .45rem .8rem; cursor: grab; touch-action: none; }
+.catalog-basket-header:active, .catalog-basket-backdrop:active { cursor: grabbing; }
+.catalog-basket-header h2 { font-size: 1.55rem; font-weight: 850; letter-spacing: -.045em; }
+.catalog-basket-tabs {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: .65rem;
+  min-height: 0;
+}
+.catalog-basket-tabs > .sliding-tabs {
+  --tab-track: var(--basket-card);
+  --tab-fill: var(--basket-ink);
+  --tab-muted: var(--basket-muted);
+  --tab-selected: var(--basket-bg);
+}
+.catalog-basket-tab-list > .tabs__tab { font-size: .75rem; }
+.catalog-basket-tabs > .tab-panels { margin-inline: calc(-1 * var(--basket-inset)); }
+.catalog-basket-tabs > .tab-panels > .tab-slide { height: 100%; padding-inline: var(--basket-inset); }
+.catalog-basket-tabs :is(.catalog-basket-items, .catalog-basket-orders) { height: 100%; min-height: 0; padding: 0; }
+.catalog-basket-items { display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
+.catalog-basket-tabs .catalog-basket-orders {
+  --orders-end: calc(var(--close-size) + var(--basket-bottom) + .75rem);
+  --default: var(--basket-divider);
+  --default-foreground: var(--basket-ink);
+  --accent-soft-foreground: var(--basket-ink);
+  touch-action: pan-y;
+}
+.catalog-basket-orders > .tabs {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0;
+  margin-top: 0;
+  height: 100%;
+}
+/* The edges stay still while the selected order panel slides and scrolls behind them. */
+.catalog-basket-orders .tab-panels {
+  margin-bottom: calc(-1 * var(--basket-bottom));
+}
+.catalog-basket-orders .tab-panels::before,
+.catalog-basket-orders .tab-panels::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--basket-bg);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .catalog-basket-orders .tab-panels::before,
+  .catalog-basket-orders .tab-panels::after {
+    background: linear-gradient(var(--fade-direction), var(--basket-bg), transparent 95%);
+    -webkit-backdrop-filter: blur(9px);
+    backdrop-filter: blur(9px);
+  }
+}
+.catalog-basket-orders .tab-panels::before {
+  --fade-direction: to bottom;
+  top: 0;
+  height: 2rem;
+  mask-image: linear-gradient(to bottom, black 10%, rgb(0 0 0 / 20%) 60%, transparent);
+}
+.catalog-basket-orders .tab-panels::after {
+  --fade-direction: to top;
+  bottom: 0;
+  height: var(--orders-end);
+  mask-image: linear-gradient(to top, black 32%, rgb(0 0 0 / 90%) 48%, transparent);
+}
+/* A long history scrolls independently without resizing the status tabs. */
+.catalog-basket-orders .tab-slide {
+  height: 100%;
+  scroll-padding-block: var(--page-gutter) var(--orders-end);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+.catalog-basket-orders .tab-slide::-webkit-scrollbar { display: none; }
+.catalog-basket-orders .tab-slide > .tabs__panel {
+  display: grid;
+  min-height: 100%;
+}
+.catalog-basket-orders .orders-list {
+  padding-block: var(--page-gutter) var(--orders-end);
+  min-height: 100%;
+}
+.catalog-basket-orders .orders-list:has(.orders-empty) { align-content: center; }
+.catalog-basket-orders .orders-tabs .tabs__tab { font-size: .75rem; }
+.catalog-basket-lines { display: grid; align-content: start; gap: .5rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.catalog-basket-lines .order-line { --line-bg:var(--basket-card); --line-muted:var(--basket-muted); }
+.catalog-basket-empty .empty-art { width:min(8rem, 26dvh); }
+.catalog-basket-empty { align-self: center; text-align: center; color: var(--basket-muted); font-size: .75rem; }
+.catalog-basket-empty a { display:inline-flex; align-items:center; min-height:2.75rem; color:var(--foreground); font-weight:700; text-decoration:underline; text-underline-offset:.2em; }
+.catalog-basket-footer { display: grid; grid-template-columns: minmax(0, 1fr) var(--close-size); grid-template-rows: auto var(--close-size); gap: .6rem; padding-top: .75rem; }
+.catalog-basket-footer div { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: .75rem; }
+.catalog-basket-footer div strong { font-size: 1rem; }
+.catalog-basket-footer a { display: flex; justify-content: center; align-items: center; gap: .45rem; min-height: 3rem; border-radius: .9rem; background: var(--accent); color: var(--accent-foreground); }
+.catalog-basket-close {
+  position: absolute;
+  inset-inline-end: var(--basket-inset);
+  bottom: var(--basket-bottom);
+  display: grid;
+  width: var(--close-size);
+  height: var(--close-size);
+  place-items: center;
+  border-radius: 50%;
+  background: var(--basket-card);
+  cursor: pointer;
+}
+.catalog-basket-preview :focus-visible { outline-color: var(--basket-focus); }
+
+.catalog-basket-preview .stacked-drawer-panel {
+  --surface: var(--basket-bg);
+  --surface-secondary: var(--basket-card);
+  --surface-foreground: var(--basket-ink);
+  --muted: var(--basket-muted);
+  --field-foreground: var(--basket-ink);
+  --field-placeholder: var(--basket-muted);
+  --focus: var(--basket-focus);
+  color: var(--basket-ink);
+  cursor: auto;
+}
+
+.main-tabs > .catalog-basket-preview {
+  --basket-fade: 96px;
+  overflow: visible;
+  --basket-inset: var(--dock-edge-gap);
+  --close-size: var(--dock-button-size);
+  --basket-bottom: calc(var(--dock-bottom) + 1px);
+}
+
+.main-tabs > .catalog-basket-preview > :is(.catalog-basket-header, .catalog-basket-tabs) {
+  opacity: clamp(0, (var(--basket-progress) - .08) * 6, 1);
+}
+
+.main-tabs > .catalog-basket-preview .catalog-basket-footer {
+  z-index: 2;
+  gap: .75rem;
+}
+
+.main-tabs > .catalog-basket-preview .catalog-basket-footer a {
+  min-height: var(--dock-button-size);
+  border-radius: 999px;
+}
+
+.main-tabs > .catalog-basket-preview .catalog-basket-footer div { padding-inline: .35rem; }
+
+/* Cancel the panel travel so the close control stays on the cart's center. */
+.main-tabs > .catalog-basket-preview .catalog-basket-close {
+  z-index: 3;
+  translate: 0 calc(-1 * (var(--basket-remaining) + var(--basket-handoff)));
+  cursor: pointer;
+  opacity: var(--basket-icon-progress);
+  background: var(--basket-ink);
+  color: var(--basket-bg);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 6%), 0 8px 22px rgb(0 0 0 / 12%) !important;
+  touch-action: manipulation;
+}
+
+.main-tabs > .catalog-basket-preview .catalog-basket-close svg {
+  rotate: calc(90deg * (1 - var(--basket-icon-progress)));
+  scale: var(--basket-icon-progress);
+}
+
+.main-tabs > .catalog-basket-preview .catalog-basket-tabs > .tab-panels > .tab-slide:has(> .catalog-basket-items)::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 calc(-1 * var(--basket-bottom));
+  z-index: 1;
+  height: calc(var(--basket-fade) + var(--dock-bottom));
+  background: linear-gradient(transparent, rgb(0 0 0 / 8%));
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  mask-image: linear-gradient(transparent, black 68%);
+  pointer-events: none;
+}
+
+html[data-android] .main-tabs > .catalog-basket-preview .catalog-basket-tabs > .tab-panels > .tab-slide:has(> .catalog-basket-items)::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: linear-gradient(transparent, var(--basket-bg));
+}
+
+html:has(.dish-basket-layout) { scrollbar-gutter: stable; }
+
+html:has(.dish-basket-layout[data-basket-sliding]),
+.catalog-product-preview:has(.dish-basket-layout[data-basket-sliding]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.dish-basket-layout[data-basket-sliding] {
+  --basket-travel: calc(var(--basket-viewport) - var(--basket-top));
+  --basket-offset: calc(var(--basket-travel) * var(--basket-progress));
+  --basket-edge: calc(var(--basket-viewport) - var(--basket-offset));
+  --basket-corner: calc(1.75rem * var(--basket-progress));
+  min-height: var(--catalog-height);
+  background: var(--surface);
+}
+
+.dish-basket-layout[data-basket-sliding]::before {
+  content: "";
+  position: fixed;
+  z-index: 16;
+  inset: calc(var(--basket-edge) - var(--basket-corner)) 0 auto;
+  width: min(100%, var(--app-width));
+  height: calc(var(--basket-corner) + 1px);
+  margin-inline: auto;
+  background: var(--basket-bg);
+  pointer-events: none;
+}
+
+.dish-basket-layout[data-basket-sliding] .dish-basket-page {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 17;
+  width: min(100%, var(--app-width));
+  height: var(--basket-viewport);
+  margin-inline: auto;
+  overflow: clip;
+  border-radius: 0 0 var(--basket-corner) var(--basket-corner);
+  background: var(--surface);
+  transform: translate3d(0, calc(-1 * var(--basket-offset)), 0);
+}
+
+.dish-basket-layout[data-basket-sliding] .dish {
+  /* The peek shows the content above the purchase controls as the controls fade out. */
+  margin-block-start: calc(var(--basket-footer-height) * var(--basket-progress) - var(--basket-scroll));
+}
+
+.dish-basket-layout[data-basket-sliding] .dish-purchase {
+  opacity: max(0, calc(1 - 2 * var(--basket-progress)));
+}
+
+.catalog-basket-preview:active { cursor: grabbing; }
+.dish-basket-layout .catalog-basket-backdrop {
+  z-index: 18;
+  height: var(--basket-edge);
+}
+
+.catalog-basket-preview,
+.catalog-basket-lines:not([data-scrollable]) {
+  overscroll-behavior: contain;
+}
+
+.catalog-basket-lines:not([data-scrollable]),
+.catalog-basket-empty,
+.catalog-basket-footer { touch-action: none; }

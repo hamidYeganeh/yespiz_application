@@ -1,0 +1,47 @@
+.basket-bar {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: .65rem;
+  align-items: center;
+  padding: .5rem .85rem .5rem .5rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--separator));
+  border-radius: 1.15rem;
+  background: var(--surface-secondary);
+  color: var(--surface-foreground);
+  pointer-events: auto;
+  text-align: start;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.basket-box {
+  width: 2.45rem;
+  height: 2.45rem;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: .75rem;
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.basket-box-open, [data-pizza-box][data-receiving] .basket-box-closed { display: none; }
+[data-pizza-box][data-receiving] .basket-box-open { display: block; }
+.basket-bar-copy { display: grid; min-width: 0; line-height: 1.2; }
+.basket-bar-copy strong { font-size: .85rem; }
+.basket-bar-copy small { color: var(--muted); font-size: .72rem; }
+.basket-bar b { font-size: .9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.basket-bar-arrow { color: var(--muted); }
+
+.pizza-drop-slice {
+  position: fixed;
+  z-index: 40;
+  width: 5.25rem;
+  height: 5.25rem;
+  translate: -50% -50%;
+  object-fit: contain;
+  clip-path: polygon(50% 49%, 19% 10%, 29% 5%, 39% 2%, 50% 0, 61% 2%, 71% 5%, 81% 10%);
+  pointer-events: none;
+}

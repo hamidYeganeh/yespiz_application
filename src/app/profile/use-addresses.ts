@@ -1,17 +1,24 @@
 "use client";
 
 import { useProfileValue } from "./profile-data";
+import { useGuest } from "../components/guest-session";
 import type { Address } from "./address-payment";
+import { demoPoint } from "./delivery-area";
 
-const demoAddresses: Address[] = [{ id: "demo", name: "Demo address", line: "1 Sample Street", city: "Amsterdam" }];
+const demoAddresses: Address[] = [{ id: "demo", name: "Demo", line: "Tandelmarktgasse 1", city: "Wien", point: demoPoint }];
 
 export function useAddresses() {
-  const [items, update, ready] = useProfileValue("addresses", demoAddresses);
+  const guest = useGuest();
+  const [items, update, ready] = useProfileValue("addresses", guest ? [] : demoAddresses);
   async function save(address: Address) {
-    update([...items.filter(item => item.id !== address.id), address]);
+    const saved = { ...address, name: address.name.trim(), line: address.line.trim() };
+    // Home and checkout use the first entry when no address is selected.
+    update(current => current.some(item => item.id === saved.id)
+      ? current.map(item => item.id === saved.id ? saved : item)
+      : [...current, saved]);
   }
   async function remove(id: string) {
-    update(items.filter(item => item.id !== id));
+    update(current => current.filter(item => item.id !== id));
   }
   return { items, save, remove, ready };
 }

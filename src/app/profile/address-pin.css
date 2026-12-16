@@ -1,0 +1,8 @@
+.delivery-pin { display: grid; gap: .55rem; }
+.pin-status { display:flex; align-items:center; gap:.4rem; font-size:.8rem; font-weight:650; }
+.pin-status svg { color:var(--foreground); }
+.pin-frame { position:relative; isolation:isolate; border-radius:1.35rem; overflow:hidden; }
+.pin-map { height:clamp(10.5rem,27dvh,16rem); background:var(--surface-secondary); cursor:crosshair; }
+.pin-frame small { position:absolute; bottom:0; right:0; z-index:1000; background:#fffE; color:#222; font-size:9px; padding:2px 6px; pointer-events:none; }
+.pin-district { font:600 11px/18px var(--font-sans); text-align:center; color:var(--foreground); text-shadow:0 1px 3px var(--surface); }
+.pin-marker::after { content:""; display:block; height:100%; border:3px solid #131312; border-radius:50% 50% 50% 0; rotate:-45deg; background:radial-gradient(circle,#131312 24%,var(--accent) 26%); box-shadow:0 4px 12px #0006; }

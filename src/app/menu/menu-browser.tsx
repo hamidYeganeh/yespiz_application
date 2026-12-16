@@ -1,43 +1,70 @@
 "use client";
 
-import { ScrollFade } from "@animate-ui/react/primitives/effects/scroll-fade";
-import { Button, Card, SearchField, Skeleton, Spinner } from "@heroui/react";
+import { BackIcon } from "@/shared/icons/back-icon";
+import { SlidingTabPanels } from "@/components/ui/sliding-tabs";
+import { Button, SearchField } from "@heroui/react";
 import { Icon } from "@/shared/icons/icon";
+import { MenuFilterSheet } from "./menu-filter-sheet";
 import { PageTransition } from "../components/page-transition";
+import { restoreCatalogScroll } from "../components/smooth-scroll";
+import { CatalogCategories, CatalogControls, CatalogSearch, SearchMotionIcon, categoryIndex, type Category } from "../catalog-controls";
 import { LiveMenuCard, MenuCard } from "./menu-card";
-import { BackLink } from "../components/back-link";
-import { useTranslations } from "next-intl";
-import { startTransition, useEffect, useState } from "react";
-import { menu } from "./[id]/catalog";
-import { defaults, groups, offers, toggle, type Group } from "./menu-filters";
+import { SearchSuggestions, SearchAlternatives } from "./search-suggestions";
+import { useLocale, useTranslations } from "next-intl";
+import { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCatalog } from "@/shared/use-catalog";
+import { Drinks } from "./drinks";
+import { defaults, groups, toggle } from "./menu-filters";
+import { menuViews, type Screen, type Taste } from "./menu-session";
 import { useLiveCatalogState } from "./live-catalog";
-import { useLocale } from "next-intl";
+import { useProfileValue } from "../profile/profile-data";
 
-type Screen = "list" | "search" | "results" | "filters";
-const recentKeys = ["italian", "burger", "salad", "vegetarian", "dessert", "pancakes"] as const;
-const groupKeys = Object.keys(groups) as Group[];
+function normalizeSearch(value: string, locale: string) {
+  return value.toLocaleLowerCase(locale).normalize("NFD").replace(/\p{Diacritic}/gu, "");
+}
 
-export function MenuBrowser({ openSearch, recommended, initialQuery, promo, category }: { openSearch: boolean; recommended: boolean; initialQuery: string; promo: boolean; category: string }) {
+// Keep the full transcript editable, but match common spoken requests against menu terms.
+const filler = new Set(["i", "want", "would", "like", "a", "an", "please", "show", "me", "with",
+  "ich", "mochte", "bitte", "eine", "mit"]);
+// The spoken language may differ from the current screen language.
+const searchAliases = new Map([
+  ["margarita", "margherita"], ["amerikanische", "american"], ["klassische", "classic"],
+  ["doppelte", "double"], ["basilikum", "basil"], ["scharfe", "spicy"], ["scharf", "spicy"],
+  ["vegetarische", "vegetarian"], ["vegetarisch", "vegetarian"], ["pepperoni", "salami"],
+]);
+function searchWords(term: string, locale: string) {
+  const words = normalizeSearch(term, locale).replace(/[.!?,-]/g, " ").split(/\s+/).filter(Boolean);
+  const keywords = words.filter(word => !filler.has(word));
+  return (keywords.length ? keywords : words).map(word => searchAliases.get(word) ?? word);
+}
+
+export function MenuBrowser({ sessionKey, openSearch, recommended, initialQuery, promo, category, initialTaste }: { sessionKey: string; openSearch: boolean; recommended: boolean; initialQuery: string; promo: boolean; category: string; initialTaste: Taste }) {
   const t = useTranslations("Application.browse");
   const dish = useTranslations("Application.menu");
-  const german = useLocale().startsWith("de");
+  const locale = useLocale();
+  const german = locale.startsWith("de");
+  const { menu, drinks } = useCatalog();
   const soldOut = german ? "Derzeit nicht verfügbar" : "Currently unavailable";
-  const { items: live, failed, retry } = useLiveCatalogState(true);
-  const [screen, setScreen] = useState<Screen>(initialQuery ? "results" : openSearch ? "search" : "list");
-  const [query, setQuery] = useState(initialQuery);
-  const [typed, setTyped] = useState(initialQuery);
-  const [recent, setRecent] = useState<string[]>(recentKeys.map(key => t(key)));
-  const loading = screen === "search" && typed.trim() !== query;
-  const loadingMenu = false;
+  const { items: live, failed, retry } = useLiveCatalogState();
+  const [restored] = useState(() => menuViews.get(sessionKey));
+  const [screen, setScreen] = useState<Screen>(restored?.screen ?? (initialQuery ? "results" : openSearch ? "search" : "list"));
+  const [query, setQuery] = useState(restored?.query ?? initialQuery);
+  const [taste, setTaste] = useState<Taste>(restored?.taste ?? initialTaste);
+  const [typed, setTyped] = useState(restored?.typed ?? initialQuery);
+  const [recent, setRecent] = useProfileValue<string[]>("menu-searches", []);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousScreen = useRef(screen);
   useEffect(() => {
-    if (!loading) return;
-    const timer = setTimeout(() => setQuery(typed.trim()), 320);
-    return () => clearTimeout(timer);
-  }, [typed, loading]);
-  const [filters, setFilters] = useState({...defaults, promo: promo, cuisines: category ? [category] : []});
-  const [draft, setDraft] = useState(filters);
-  const [section, setSection] = useState<Group>("sort");
-  const [filterOrigin, setFilterOrigin] = useState<Screen>("list");
+    if (previousScreen.current === screen) return;
+    previousScreen.current = screen;
+    if (screen !== "search") heading.current?.focus({ preventScroll: true });
+  }, [screen]);
+  const [filters, setFilters] = useState(restored?.filters ?? {...defaults, promo, cuisines: category ? [category] : []});
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    menuViews.set(sessionKey, { screen, query, typed, taste, filters });
+  }, [sessionKey, screen, query, typed, taste, filters]);
 
   function show(next: Screen) {
     startTransition(() => setScreen(next));
@@ -47,104 +74,146 @@ export function MenuBrowser({ openSearch, recommended, initialQuery, promo, cate
     const term = value.trim();
     setQuery(term);
     setTyped(term);
-    if (term) setRecent(current => [term, ...current.filter(item => item.toLowerCase() !== term.toLowerCase())].slice(0, 6));
+    if (term) {
+      try {
+        setRecent([term, ...recent.filter(item => normalizeSearch(item, locale) !== normalizeSearch(term, locale))].slice(0, 6));
+      } catch { /* Search still works with storage disabled. */ }
+    }
     show(term ? "results" : "list");
   }
-  function editFilters() {
-    setFilterOrigin(screen);
-    setDraft(filters);
-    setSection("sort");
-    show("filters");
+  function editFilters() { setFiltersOpen(true); }
+  function clearFilters() { setFilters(defaults); setTaste(""); }
+  function viewAll() { clearFilters(); search(""); }
+  const term = screen === "search" ? typed.trim() : query;
+  const queryWords = searchWords(term, locale);
+  function matchesSearch(values: (string | undefined)[]) {
+    const raw = normalizeSearch(values.filter(Boolean).join(" "), locale);
+    const terms = raw + " " + searchWords(raw, locale).join(" ");
+    return queryWords.every(word => terms.includes(word));
   }
-  function choose(group: Group, value: string) {
-    setDraft(current => ({
-      ...current, [group]: group === "cuisines" ? toggle(current[group], value) : value,
-    }));
+  const filtered = Boolean(taste || filters.promo || filters.cuisines.length);
+  const advanced = filters.cuisines.length > 0 || filters.sort !== defaults.sort;
+  const activeCategory = filters.promo ? "promo" : taste || "all";
+  function chooseCategory(key: Category) {
+    setTaste(key === "spicy" || key === "vegetarian" ? key : "");
+    setFilters(current => ({ ...current, cuisines: [], promo: key === "promo" }));
   }
-  const entries = menu.filter(item => {
-    const offer = offers[item.id]!;
-    const tags = [dish(item.key), t("pizza"), t("italian"), ...(offer.vegetarian ? [t("vegetarian")] : [])];
-    return tags.some(value => value.toLocaleLowerCase().includes(query.toLocaleLowerCase()))
-      && (!filters.promo || offer.promo)
-      && filters.cuisines.every(value => offer.cuisines.includes(value));
-  }).sort((a, b) => {
-    if (filters.sort === "distance") return offers[a.id]!.distance - offers[b.id]!.distance;
+  const beverages = filters.cuisines.includes("beverages");
+  const drinkResults = beverages || (term && !filtered) ? drinks.filter(item => matchesSearch([
+    item.name, item.de, item.size, item.category, t(item.category), t("beverages"), "drinks Getränke",
+    item.alcoholFree ? "alcohol-free alkoholfrei" : "",
+  ])) : [];
+  const eligible = menu.filter(item => (!filters.promo || item.promo)
+    && (taste !== "vegetarian" || item.vegetarian)
+    && (taste !== "spicy" || item.spicy)
+    && (!filters.cuisines.length || filters.cuisines.includes(item.category)));
+  const entries = eligible.filter(item => matchesSearch([
+    dish(item.key), dish(`${item.key}Short`), t("pizza"), t("italian"), t(item.category), item.category,
+    ...item.ingredients.map(ingredient => dish(ingredient)),
+    item.vegetarian ? `${t("vegetarian")} vegetarian` : undefined,
+    item.spicy ? `${t("spicy")} spicy` : undefined,
+  ])).sort((a, b) => {
     if (filters.sort === "popularity") return b.ratings - a.ratings;
     if (filters.sort === "rating" || recommended) return b.rating - a.rating;
+    if (term) {
+      const score = (item: (typeof menu)[number]) => {
+        const name = searchWords(dish(item.key), locale);
+        return queryWords.filter(word => name.includes(word)).length;
+      };
+      return score(b) - score(a);
+    }
     return 0;
   });
   const liveItems = (live ?? []).filter(item => {
     if (!filters.cuisines.every(value => item.category === value)) return false;
     const presentation = menu.find(entry => entry.id === item.id);
-    const names = [item.name, item.category, presentation && dish(presentation.key)];
-    return !query || names.some(name => name?.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+    return matchesSearch([item.name, item.category, presentation && dish(presentation.key), ...item.ingredients]);
   }).sort((first, second) => Number(second.available) - Number(first.available) ||
     (filters.sort === "popularity" ? second.ratingCount - first.ratingCount :
       filters.sort === "rating" || recommended ? second.rating - first.rating : 0));
 
-  return <PageTransition effect="slide" pageKey={screen}>
-    <main className="browse">
-      <header className="browse-header">
-        {screen === "list" || (openSearch && screen === "search") ? <BackLink href="/" className="browse-back" aria-label={dish("back")}><Icon name="chevron-left" /></BackLink>
-          : <Button isIconOnly size="lg" className="browse-back" aria-label={t("back")} onPress={() => {
+  const count = entries.length + liveItems.length + drinkResults.length;
+  const inSearch = screen !== "list";
+  const content = (
+    <div className={screen === "list" ? "catalog-list" : "browse browse-menu"} data-search={inSearch || undefined}>
+      {screen === "list" && <h1 className="sr-only" tabIndex={-1} ref={heading}>{dish("menuTitle")}</h1>}
+      {(screen === "search" || screen === "results") && <h1 ref={heading} tabIndex={-1} className="sr-only">
+        {screen === "results" ? t("searchResults") : t("searchPizzas")}
+      </h1>}
+      {screen !== "list" && <header className="browse-header">
+        <Button isIconOnly size="lg" className="browse-back" aria-label={t("back")} onPress={() => {
             if (screen === "results") { setTyped(query); show("search"); }
-            else if (screen === "filters") show(filterOrigin);
             else { setQuery(""); setTyped(""); show("list"); }
-          }}><Icon name="chevron-left" /></Button>}
-        {screen === "filters" ? <h1>{t("filter")}</h1> : screen === "search" ?
+          }}><BackIcon /></Button>
+        {screen === "search" ?
           <SearchField autoFocus className="browse-field" variant="secondary" aria-label={t("search")} value={typed} onChange={setTyped} onSubmit={value => { if (value.trim()) search(value); }}>
-            <SearchField.Group><SearchField.SearchIcon /><SearchField.Input placeholder={t("search")} />{loading ? <Spinner size="sm" /> : <SearchField.ClearButton />}</SearchField.Group>
+            <SearchField.Group><SearchMotionIcon /><SearchField.Input placeholder={t("search")} /><SearchField.ClearButton /></SearchField.Group>
           </SearchField> :
-          <Button variant="ghost" className={query ? "browse-term" : "browse-title"} aria-label={t("search")} onPress={() => { setTyped(query); show("search"); }}>
-            {query || (recommended ? dish("recommend") : t("pizza"))}
+          <Button variant="ghost" className="browse-term menu-search-trigger" onPress={() => { setTyped(query); show("search"); }}>
+            <SearchMotionIcon />{query || t("search")}
           </Button>}
-      </header>
-      {screen === "search" && !query && !typed.trim() ? <section className="browse-recent">
-        <h2>{t("recent")}</h2>
-        <div>{recent.map(value => <Button key={value} onPress={() => search(value)}>{value}</Button>)}</div>
-      </section> : screen === "filters" ? <>
-        <ScrollFade asChild orientation="horizontal" size={18}><nav className="browse-rail browse-tabs" aria-label={t("filter")}>{groupKeys.map(key =>
-          <Button key={key} aria-current={section === key ? "true" : undefined} onPress={() => {
-            setSection(key);
-            document.getElementById("filter-" + key)?.scrollIntoView({ block: "start" });
-          }}>{t(key)}</Button>)}</nav></ScrollFade>
-        <div className="browse-groups">{groupKeys.map(group =>
-          <Card key={group} id={"filter-" + group} className="browse-group">
-            <fieldset><legend>{t(group)}</legend>{groups[group].filter(() => true).map(value => {
-              const multi = group === "cuisines";
-              const selected = multi ? draft[group].includes(value) : draft[group] === value;
-              return <label key={value}><input type={multi ? "checkbox" : "radio"} name={group} checked={selected} onChange={() => choose(group, value)} />{t(value)}</label>;
-            })}</fieldset>
-          </Card>)}</div>
-        <footer className="browse-actions"><Button variant="outline" onPress={() => setDraft(defaults)}>{t("reset")}</Button><Button onPress={() => { setFilters(draft); show(filterOrigin); }}>{t("apply")}</Button></footer>
-      </> : <>
-        <ScrollFade asChild orientation="horizontal" size={18}><nav className="browse-rail browse-tools" aria-label={t("filter")}>
-          <Button aria-pressed={filters.cuisines.length > 0} onPress={editFilters}><Icon name="slider-dot-two-horizontal" />{t("filter")}</Button>
-          <Button aria-pressed={filters.sort !== defaults.sort} onPress={editFilters}><Icon name="sort-descending" />{t("shortSort")}</Button>
-          {<Button aria-pressed={filters.promo} onPress={() => setFilters({ ...filters, promo: !filters.promo })}>{t("promo")}</Button>}
-        </nav></ScrollFade>
-        <div className="filter-badges">
-          {[
-            ...groups.cuisines.filter(value => filters.cuisines.includes(value)).map(value => ({
-              label:t(value), remove:() => setFilters(current => ({...current, cuisines:toggle(current.cuisines,value)})),
-            })),
-            ...groups.sort.filter(value => value !== defaults.sort && filters.sort === value).map(value => ({
-              label:t(value), remove:() => setFilters(current => ({...current, sort:defaults.sort})),
-            })),
-            ...(filters.promo ? [{label:t("promo"), remove:() => setFilters(current => ({...current, promo:false}))}] : []),
-          ].map(({label,remove}) => <Button key={label} size="sm" variant="secondary" aria-label={t("removeFilter",{filter:label})} onPress={remove}>{label}<Icon name="close-x" /></Button>)}
-        </div>
-        {failed && <div>
-          <p role="alert">{german ? "Die Speisekarte konnte nicht aktualisiert werden." : "Could not refresh the menu."}</p>
-          <Button variant="secondary" onPress={retry}>{german ? "Erneut versuchen" : "Try again"}</Button>
-        </div>}
-        <div className="browse-list" aria-busy={loading || loadingMenu}>{loading || loadingMenu ? [0,1,2].map(i => <Skeleton key={i} className="h-28 rounded-3xl" />) : <>
-          {entries.map(item => <MenuCard key={item.id} item={item} />)}
-          {liveItems.map(item => <LiveMenuCard key={item.id} item={item} availability={item.available ? undefined : soldOut} />)}
-        </>}
-          {!loading && !failed && !entries.length && !liveItems.length && <div className="list-empty" role="status"><img src="/empty/search.webp" alt="" />{t("noResults")}</div>}
-        </div>
+        {(screen === "results" || (screen === "search" && term)) &&
+          <Button isIconOnly className="browse-back" aria-label={t("filter")} aria-haspopup="dialog" aria-pressed={advanced} onPress={editFilters}><Icon name="slider-dot-two-horizontal" /></Button>}
+      </header>}
+      {screen === "search" && !term ? <SearchSuggestions recent={recent} entries={entries}
+        onSearch={value => {
+          clearFilters();
+          search(value);
+        }}
+        onViewAll={viewAll}
+      /> : <>
+        {screen === "list" ? <CatalogControls>
+          <CatalogSearch actions={{ search: () => show("search"), editFilters, filtered: advanced }} />
+          <CatalogCategories active={filters.cuisines.length ? null : activeCategory} onSelect={chooseCategory} />
+        </CatalogControls> : <CatalogCategories active={filters.cuisines.length ? null : activeCategory} onSelect={chooseCategory} />}
+        <nav className="menu-sections" aria-label={t("cuisines")}>
+          <span className="web-filter-heading" aria-hidden>{t("cuisines")}</span>
+          {(["beverages","garden","white","meat","seafood","dessert"] as const).map(key =>
+            <button type="button" key={key} aria-pressed={filters.cuisines.includes(key)}
+              onClick={event => {
+                // The pinned category rail can be used several rows down the menu.
+                const rail = event.currentTarget.closest("nav");
+                if (rail && window.scrollY && getComputedStyle(rail).position === "sticky") {
+                  restoreCatalogScroll(0);
+                }
+                setTaste("");
+                setFilters(current => ({ ...current, promo: false, cuisines: current.cuisines.includes(key) ? [] : [key] }));
+              }}>{t(key)}</button>)}
+        </nav>
+        <SlidingTabPanels index={beverages ? 4 : categoryIndex(activeCategory)}>
+          <div className="catalog-results">
+            <div className="filter-badges">
+              {[
+                ...groups.cuisines.filter(value => filters.cuisines.includes(value) && (value === "hot" || filters.cuisines.length > 1)).map(value => ({
+                  label:t(value), remove:() => setFilters(current => ({...current, cuisines:toggle(current.cuisines,value)})),
+                })),
+                ...groups.sort.filter(value => value !== defaults.sort && filters.sort === value).map(value => ({
+                  label:t(value), remove:() => setFilters(current => ({...current, sort:defaults.sort})),
+                })),
+              ].map(({label,remove}) => <Button key={label} size="sm" variant="secondary" aria-label={t("removeFilter",{filter:label})} onPress={remove}>{label}<Icon name="close-x" /></Button>)}
+            </div>
+            {failed && <div>
+              <p role="alert">{german ? "Die Speisekarte konnte nicht aktualisiert werden." : "Could not refresh the menu."}</p>
+              <Button variant="secondary" onPress={retry}>{german ? "Erneut versuchen" : "Try again"}</Button>
+            </div>}
+            {!term && <p className="sample-note">{german ? "Demopreise" : "Demo prices"}</p>}
+            <div className="browse-list">
+              {term && count > 0 && <p className="browse-result-count" role="status">{t("resultCount", { count })}</p>}
+              {entries.map((item, index) => <MenuCard key={item.id} item={item} eager={index < 2} vertical quickAdd />)}
+              {liveItems.map(item => <LiveMenuCard key={`live-${item.id}`} item={item} vertical availability={item.available ? undefined : soldOut} />)}
+              {drinkResults.length > 0 && <Drinks entries={drinkResults} />}
+              {!failed && !count && <SearchAlternatives term={term}
+                entries={eligible} onClear={filtered ? clearFilters : undefined} onViewAll={viewAll} />}
+            </div>
+          </div>
+        </SlidingTabPanels>
       </>}
-    </main>
-  </PageTransition>;
+      {filtersOpen && <MenuFilterSheet filters={filters} onApply={next => {
+        if (next.cuisines.length) { setTaste(""); setFilters({...next, promo: false}); }
+        else setFilters(next);
+      }} onClose={() => setFiltersOpen(false)} />}
+    </div>
+  );
+  // MainTabs already slides the list. Only nested screens need a page transition.
+  return screen === "list" ? content : <PageTransition effect="slide" pageKey={screen}>{content}</PageTransition>;
 }

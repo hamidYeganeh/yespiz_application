@@ -1,58 +1,46 @@
 "use client";
-import { OpenPaymentApp } from "./open-payment-app";
+import { AnimatedTitle } from "@/components/ui/animated-title";
+import { LoadingSkeleton } from "@/components/ui/loading-skeleton";
 
-import { signInHref } from "@/lib/sign-in-return";
-
+import { useEffect, useRef, useState } from "react";
+import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number";
+import { Button, Input } from "@heroui/react";
+import { BackIcon } from "@/shared/icons/back-icon";
+import { ArrowRight, BadgePercent, Check, ChevronRight, MapPin, Pencil, Plus, ShieldCheck, X } from "lucide-react";
+import Image from "next/image";
+import { ProductImage } from "../menu/product-image";
+import Link from "next/link";
+import { BottomSheet } from "@/components/ui/xevrion-stacked-drawer";
+import { BasketLine } from "./basket-line";
+import { useBasketContents } from "./basket-bar";
 import { offerCode, offerAmount, checkoutOfferDraft } from "./discount";
 import type { StoredOrder } from "../orders/order-data";
-import { addTransitionType, useEffect, useRef, useState, useSyncExternalStore, startTransition } from "react";
-import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number";
-import { Button, Card, Input } from "@heroui/react";
-import {
-  Icon as AppIcon,
-  QrCode,
-  CalendarDays,
-  ShoppingBag,
-  ShoppingBasket,
-  PackageOpen,
-  MapPin,
-  Pencil,
-  BadgePercent,
-  CreditCard,
-  Check,
-  Plus,
-  X,
-} from "@/shared/icons/icon";
-import Image from "next/image";
+import { orderHref, orderNumber } from "../orders/order-href";
 import { ButtonLink } from "../components/button-link";
+import { EmptyArt } from "../components/empty-art";
 import { useRouter } from "next/navigation";
-import { useTranslations, useFormatter, useLocale } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 import { playUiSound } from "../ui-sounds";
 import { PageTransition } from "../components/page-transition";
-import { menu } from "../menu/[id]/catalog";
+import { useCatalog } from "@/shared/use-catalog";
+import { pizzaTone } from "../menu/pizza-ingredients";
 import { ScheduleOrder } from "../../components/ui/calendar-widget";
 import { useProfileValue } from "../profile/profile-data";
+import { useGuest } from "../components/guest-session";
 import { previousAppPath } from "../components/back-link";
-import { MenuCard } from "../menu/menu-card";
 import { catalogImage, catalogUnitPrice, useLiveCatalogState } from "../menu/live-catalog";
 import { DishOptions } from "../menu/[id]/customize";
-import { RollingCounter } from "../components/rolling-counter";
-import { maxBasketLines, maxLineQuantity } from "../../lib/basket-limits";
-import { configuredBasketKey, readBasket, readConfiguredBasket, saveConfiguredBasket } from "./cart";
-import "../profile/settings.css";
-import { defaultCards, wallets, addressLine, AddressForm, SavedAddressRow } from "../profile/address-payment";
+import { maxBasketLines, maxLineQuantity } from "@/lib/basket-limits";
+import { clearBasket, countBasketLines } from "./cart";
+import { defaultCards, wallets, addressLine, AddressForm, SavedAddressRow, PaymentMark, type Address } from "../profile/address-payment";
 import { useAddresses } from "../profile/use-addresses";
+import { kitchenFor } from "../profile/delivery-area";
+import { PaymentReview, SideSuggestions } from "./checkout-sheets";
+import { sideImage } from "./sides";
 import "../profile/settings.css";
 import "./checkout.css";
 
-import { useForm, Controller } from "react-hook-form";
-import { z } from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
-
-type CheckoutQuote = { total: number; subtotal: number; discount: number; deliveryFee: number; tax?: number; etaMinutes: number; revision: string;
-  lines: { id: string; name: string; quantity: number; unitPrice: number; size?: string; toppings: string[]; removed: string[]; baseAllergens?: string[] }[] };
-
-type Screen = "items" | "delivery" | "address" | "payment" | "done";
+type Panel = "basket" | "addresses" | "method" | "offer" | "sides" | "review";
 type Receipt = {
   approved: boolean;
   reference: string;
@@ -60,15 +48,10 @@ type Receipt = {
   subtotal: number;
   discount: number;
   total: number;
+  paymentMethod: string;
+  destination: string;
+  scheduledAt: string;
 };
-
-const empty = () => "";
-const snapshot = () => localStorage.getItem("yespiz-basket") ?? "{}";
-const configuredSnapshot = () => localStorage.getItem(configuredBasketKey) ?? "[]";
-function subscribe(update: () => void) {
-  window.addEventListener("storage", update);
-  return () => window.removeEventListener("storage", update);
-}
 
 function PaymentAmount({
   value,
@@ -118,32 +101,26 @@ function PaymentAmount({
   );
 }
 
-
-
 export function PaymentFlow() {
   const t = useTranslations("Application.checkout");
   const dish = useTranslations("Application.menu");
-  const format = useFormatter();
+  const home = useTranslations("Application.home");
   const locale = useLocale();
   const german = locale.startsWith("de");
-  const online = false;
-  const [disconnected, setDisconnected] = useState(false);
   const currency = new Intl.NumberFormat(locale, {
     style: "currency",
     currency: "EUR",
-    minimumFractionDigits: 0,
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
   const money = (value: number, reserve = value) => (
     <PaymentAmount value={value} reserve={reserve} currency={currency} />
   );
   const router = useRouter();
-  const stored = useSyncExternalStore(subscribe, snapshot, empty);
-  const configuredStored = useSyncExternalStore(subscribe, configuredSnapshot, empty);
-  const configured = configuredStored ? readConfiguredBasket() : [];
-  const basket = stored ? readBasket() : {};
-  const entries = menu.filter((item) => basket[item.id]);
-  const { items: liveMenu, failed: menuFailed, retry: retryMenu } = useLiveCatalogState(true);
+  const { ready, basket, configured, count, lines } = useBasketContents();
+  const { menu, drinks } = useCatalog();
+  const entries = menu.filter(item => basket[item.id]);
+  const { items: liveMenu, failed: menuFailed, retry: retryMenu } = useLiveCatalogState();
   const [editingLine, setEditingLine] = useState("");
   const catalogById = new Map(liveMenu?.map(item => [item.id, item]));
   const blockedItems = liveMenu ? entries.filter(item => !catalogById.get(item.id)?.available) : [];
@@ -153,37 +130,28 @@ export function PaymentFlow() {
       line.toppings.some(id => !item.addOns.some(option => option.id === id)) ||
       line.removed.some(ingredient => !item.removable.includes(ingredient));
   }) : [];
-  const hasUnavailableItems = blockedItems.length > 0 || blockedLines.length > 0;
-  const [screen, setScreen] = useState<Screen>("items");
-  const stepHeading = useRef<HTMLHeadingElement>(null);
-  const previousScreen = useRef(screen);
-  useEffect(() => {
-    if (previousScreen.current === screen) return;
-    previousScreen.current = screen;
-    stepHeading.current?.focus({ preventScroll: true });
-  }, [screen]);
+  const hasUnavailableItems = blockedItems.length > 0 || blockedLines.length > 0 ||
+    (!liveMenu && configured.some(line => !menu.some(item => item.id === line.id) && !drinks.some(item => item.id === line.id)));
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const settings = useTranslations("Application.settings");
-  const { items: addresses } = useAddresses();
-  const [addingAddress, setAddingAddress] = useState(false);
+  const { items: addresses, save: saveAddress, ready: addressesReady } = useAddresses();
+  const [draftAddress, setDraftAddress] = useState<Address | null>(null);
+  const [addressError, setAddressError] = useState(false);
   const [selectedId, saveId] = useProfileValue("delivery-address-id", "");
   const address = addresses.find(entry => entry.id === selectedId) ?? addresses[0];
-  const addressForm = useForm({
-    defaultValues: { id: "" },
-    resolver: zodResolver(z.object({ id: z.string().refine(id => addresses.some(entry => entry.id === id), t("selectAddress")) })),
-  });
-  const [cards] = useProfileValue("cards",defaultCards);
-  const [method, selectMethod] = useState("");
-  const methods = [...cards.map(n => "•••• "+n), ...wallets];
-  const paymentMethod = methods.includes(method) ? method : methods[0];
-  const [code, setCode] = useState("");
-  const offerForm = useForm({
-    defaultValues: { code: "" },
-    resolver: zodResolver(z.object({ code: z.string().trim().max(80).refine(value => !value || value === offerCode, t("invalid")) })),
-  });
-  const [orders, saveOrders] = useProfileValue<StoredOrder[]>("orders", []);
-  const sheet = useRef<HTMLDialogElement>(null);
-  const count = entries.reduce((sum, item) => sum + basket[item.id]!, 0) + configured.reduce((sum, item) => sum + item.quantity, 0);
+  const kitchen = kitchenFor(address?.point);
+  const guest = useGuest();
+  const [cards, , cardsReady] = useProfileValue<string[]>("cards", guest ? [] : defaultCards);
+  const [method, selectMethod] = useProfileValue("checkout-method", "");
+  const methods = [...cards.map(n => "•••• " + n), ...wallets];
+  const paymentMethod = methods.includes(method) ? method : "Stripe";
+  const [appliedCode, setCode] = useProfileValue("checkout-code", "");
+  const code = appliedCode === offerCode ? offerCode : "";
+  const [draftCode, setDraftCode] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const [, saveOrders] = useProfileValue<StoredOrder[]>("orders", []);
   const subtotal = entries.reduce(
     (sum, item) => sum + basket[item.id]! * ((catalogById.get(item.id)?.price ?? item.price * 100) / 100),
     0,
@@ -198,423 +166,313 @@ export function PaymentFlow() {
   const discount = code ? Math.min(offerAmount, subtotal) : 0;
   const total = subtotal - discount;
 
-  const { reset: resetOffer } = offerForm;
+  const [expiredSchedule, setExpiredSchedule] = useState(false);
+  const confirming = useRef(false);
+  const basketOverLimit = countBasketLines(basket, configured) > maxBasketLines ||
+    entries.some(item => basket[item.id] > maxLineQuantity) ||
+    configured.some(line => line.quantity > maxLineQuantity);
+  const needsBasketReview = hasUnavailableItems || basketOverLimit;
+
+  const featured = lines[0]?.item;
+  const featuredDrink = drinks.find(drink => drink.id === lines[0]?.custom?.id);
+  const tone = pizzaTone(featured?.ingredients ?? []);
+  const basketWarnings = <>
+    {basketOverLimit && <p role="alert">{t("basketLimit", {lines:maxBasketLines, quantity:maxLineQuantity})}</p>}
+    {hasUnavailableItems && <p role="alert">{t("unavailableItems")}</p>}
+  </>;
+  const editingOptions = Boolean(editingLine && configured.some(entry => entry.key === editingLine));
+  const closePanel = () => {
+    setEditingLine("");
+    setPanel(null);
+  };
+
   useEffect(() => {
-    if (!stored || !count) return;
-    if (!history.state?.yespizOfferPicker && !new URLSearchParams(location.search).has("offerSheet")) return;
+    if (!ready || !count) return;
+    const url = new URL(location.href);
+    if (url.searchParams.get("extras") !== "1") return;
+    const frame = requestAnimationFrame(() => {
+      url.searchParams.delete("extras");
+      window.history.replaceState(history.state, "", url);
+      if (!configured.some(line => sideImage(line.id)) && countBasketLines(basket, configured) < maxBasketLines) {
+        setPanel("sides");
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [ready, count, basket, configured]);
+
+  useEffect(() => {
+    if (!ready || !count || (!history.state?.yespizOfferPicker && !new URLSearchParams(location.search).has("offerSheet"))) return;
     const draft = sessionStorage.getItem(checkoutOfferDraft);
     if (draft === null) return;
-    const applied = sessionStorage.getItem(checkoutOfferDraft + "-applied");
-    setCode(applied && (applied === offerCode) ? applied : "");
-    resetOffer({code:draft});
-    setScreen("payment");
-  }, [stored, count, resetOffer, online]);
+    const frame = requestAnimationFrame(() => {
+      setDraftCode(draft);
+      setPanel("offer");
+      sessionStorage.removeItem(checkoutOfferDraft);
+      const url = new URL(location.href);
+      url.searchParams.delete("offerSheet");
+      history.replaceState({...history.state, yespizOfferPicker:false}, "", url);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [ready, count]);
 
   useEffect(() => {
-    if (screen !== "payment" || !sheet.current || sessionStorage.getItem(checkoutOfferDraft) === null) return;
-    sheet.current.showModal();
-    sessionStorage.removeItem(checkoutOfferDraft);
-    sessionStorage.removeItem(checkoutOfferDraft + "-applied");
-    const url = new URL(location.href);
-    url.searchParams.delete("offerSheet");
-    history.replaceState({...history.state, yespizOfferPicker:false}, "", url);
-  }, [screen, stored]);
+    if (receipt) {
+      window.scrollTo({top: 0, behavior: "instant"});
+      heading.current?.focus({preventScroll: true});
+    }
+  }, [receipt]);
 
-  function show(next: Screen, backward = false) {
-    startTransition(() => {
-      addTransitionType(backward ? "nav-back" : "slide");
-      setScreen(next);
-    });
-    window.scrollTo(0, 0);
-  }
   function back() {
-    if (screen === "done" && !receipt?.approved) {
-      const url = new URL(window.location.href);
+    if (receipt?.approved) router.replace("/orders/");
+    else if (receipt) {
+      confirming.current = false;
+      const url = new URL(location.href);
       url.searchParams.delete("payment");
-      window.history.replaceState(window.history.state, "", url);
-      show("payment", true);
-    } else if (screen === "address") show("delivery", true);
-    else if (screen === "payment") show("delivery", true);
-    else if (screen === "delivery") show("items", true);
-    else if (screen === "done") router.replace("/orders");
-    else {
+      history.replaceState(history.state, "", url);
+      setReceipt(null);
+    } else {
       const previous = previousAppPath();
       if (previous && (["/", "/orders", "/menu"].includes(previous) || menu.some(item => previous === "/menu/" + item.id))) router.back();
-      else router.replace("/menu");
+      else router.replace("/menu/");
     }
   }
-  const [shops, setShops] = useState<{ owner: string; name: string; accepting: boolean; paymentsAvailable: boolean; demoPayment?: boolean }[]>([]);
-  const [shopsStatus, setShopsStatus] = useState<"loading" | "ready" | "failed">("loading");
-  const [shopsAttempt, setShopsAttempt] = useState(0);
-  const owner = shops[0]?.owner;
-  const [slots, setSlots] = useState<string[]>([]);
-  const [slotStatus, setSlotStatus] = useState<"loading" | "ready" | "failed">("loading");
-  const [availabilityAttempt, setAvailabilityAttempt] = useState(0);
-  const [deliveryCheck, setDeliveryCheck] = useState<{
-    key: string;
-    result: { minimum: number; fee: number; etaMinutes: number } | { error: string };
-  } | null>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [contact, setContact] = useState({ name: "", email: "", phone: "" });
-  const [confirmedQuote, setConfirmedQuote] = useState<{ key: string; price: CheckoutQuote } | null>(null);
-  const requestRef = useRef({ key: "", reference: "" });
-  const [resume, setResume] = useState("");
-  const [returnedWithoutPayment, setReturnedWithoutPayment] = useState(false);
-  const orderInput = { owner, address, scheduledAt, code, items: [
-    ...entries.map(item => ({ id: item.id, quantity: basket[item.id] })),
-    ...configured.map(({ id, quantity, size, toppings, removed }) => ({ id, quantity, size, toppings, removed })),
-  ] };
-  const basketOverLimit = false;
-  const quoteKey = JSON.stringify(orderInput);
-  const currentQuote = confirmedQuote?.key === quoteKey ? confirmedQuote.price : null;
-  
-  
-  
-  async function advance() {
-    if (pending) return;
-    
-    if (screen === "items") { show("delivery"); return; }
-    if (screen === "delivery" && address) show("payment");
-    if (screen === "payment" && address) {
-      if (scheduledAt && Date.parse(scheduledAt) <= Date.now()) { show("delivery"); return; }
-      // The demo can exercise a declined payment without consuming the basket.
-      let approved =
-        new URLSearchParams(window.location.search).get("payment") !==
-        "declined";
-      const reference = requestRef.current.reference ||= "FIT" + crypto.randomUUID();
-      if (approved) {
-        try {
-          saveOrders([{ point: address.point, paymentMethod, scheduledAt: scheduledAt || undefined, reference, date: new Date().toISOString(), total, address: addressLine(address), items: { ...basket } }, ...orders]);
-          setScheduledAt("");
-          localStorage.removeItem("yespiz-basket");
-          window.dispatchEvent(new Event("storage"));
-        } catch {
-          approved = false;
-        }
+
+  function editAddress(entry?: Address) {
+    setAddressError(false);
+    setDraftAddress(entry ?? {id: "", name: "", line: ""});
+  }
+
+  function confirmOrder(declined: boolean) {
+    const now = Date.now();
+    if (confirming.current || !count || needsBasketReview || !paymentMethod || editingOptions) return;
+    if (!address || !kitchen) return editAddress(address);
+    closePanel();
+    if (scheduledAt && !(Date.parse(scheduledAt) > now)) {
+      setExpiredSchedule(true);
+      return;
+    }
+    confirming.current = true;
+    // A declined demo payment leaves the basket available for another attempt.
+    let approved = !declined && new URLSearchParams(location.search).get("payment") !== "declined";
+    const reference = "FIT" + crypto.randomUUID();
+    const date = new Date(now);
+    if (approved) {
+      try {
+        saveOrders(current => [{
+          point: address.point, kitchenId: kitchen.id, paymentMethod, scheduledAt: scheduledAt || undefined,
+          reference, date: date.toISOString(), total, address: addressLine(address),
+          items: Object.fromEntries(entries.map(item => [item.id, basket[item.id]])),
+          configuredItems: configured.map(line => ({ ...line, unitPrice: displayUnitPrice(line) })),
+        }, ...current]);
+      } catch {
+        approved = false;
       }
-      setPending(false);
-      playUiSound(approved ? "confirmed" : "select");
-      setReceipt({
-        approved,
-        reference,
-        date: new Date(),
-        subtotal,
-        discount,
-        total,
-      });
-      show("done");
+      if (approved) {
+        clearBasket();
+        setScheduledAt("");
+        selectMethod("");
+        setCode("");
+      }
     }
+    playUiSound(approved ? "confirmed" : "select");
+    setReceipt({approved, reference, date, subtotal, discount, total, paymentMethod, scheduledAt, destination: addressLine(address)});
   }
-  return (
-    <PageTransition pageKey={screen} effect="slide">
-      <main className="checkout">
-        <header aria-busy={pending}>
-          <Button
-            isIconOnly size="lg"
-            variant="secondary"
-            aria-label={t("back")}
-            onPress={back}
-          >
-            <AppIcon name="chevron-left" />
-          </Button>
-          <h1 ref={stepHeading} tabIndex={-1}>
-            {screen === "done"
-              ? t("details")
-              : screen === "address"
-                ? t("selectAddress")
-                : screen === "delivery"
-                  ? (german ? "Lieferung" : "Delivery")
-                  : screen === "payment"
-                    ? t("payment")
-                    : t("title")}
-          </h1>
-        </header>
-        {screen === "done" && receipt ? (
-          <Card
-            className="payment-receipt"
-            data-result={receipt.approved ? "success" : "failure"}
-          >
-            <Card.Header className="receipt-heading">
-              <div className="receipt-scene" aria-hidden="true">
-                <span className="receipt-window" />
-                <span className="receipt-table" />
-                <span className="receipt-seal">
-                  {receipt.approved ? <Check /> : <X />}
-                </span>
-              </div>
-              <h2 role="status">
-                {t(receipt.approved ? "registered" : "failed")}
-              </h2>
-            </Card.Header>
-            <Card.Content className="receipt-content">
-              <dl>
-                {(
-                  [
-                    [QrCode, t("trackingCode"), receipt.reference],
-                    [
-                      CalendarDays,
-                      t("paymentDate"),
-                      format.dateTime(receipt.date, {
-                        year: "numeric",
-                        month: "2-digit",
-                        day: "2-digit",
-                      }),
-                    ],
-                    [ShoppingBag, t("amount"), money(receipt.subtotal)],
-                    [BadgePercent, t("discount"), money(receipt.discount)],
-                    [ShoppingBasket, t("total"), money(receipt.total)],
-                  ] as const
-                ).map(([Icon, label, value]) => (
-                  <div key={label}>
-                    <dt>
-                      <Icon aria-hidden="true" />
-                      {label}
-                    </dt>
-                    <dd>{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Card.Content>
-            <Button onPress={receipt.approved ? () => router.replace("/orders") : back}>{t(receipt.approved ? "viewOrders" : "back")}</Button>
-          </Card>
-        ) : !count ? (
-          <div className="list-empty" aria-live="polite">{stored && <img src="/empty/basket.webp" alt="" />}
-            {stored && dish("empty")}{" "}
-            {stored && <ButtonLink href="/menu">{t("menu")}</ButtonLink>}
+
+  const addressEditor = draftAddress && <BottomSheet fitContent className="address-drawer"
+    title={draftAddress.id ? t("editAddress") : settings("addAddress")} closeLabel={t("close")}
+    onClose={() => setDraftAddress(null)}>
+    {close => <AddressForm initial={draftAddress} error={addressError ? t("addressSaveError") : undefined}
+      onSave={async entry => {
+        try {
+          const id = entry.id || crypto.randomUUID();
+          await saveAddress({...entry, id});
+          saveId(id);
+          close();
+        } catch { setAddressError(true); }
+      }} />}
+  </BottomSheet>;
+
+  const addressButton = <button type="button" className="checkout-row" aria-haspopup="dialog"
+    onClick={() => address ? setPanel("addresses") : editAddress()}>
+    <span className="checkout-symbol"><MapPin size={20} /></span>
+    <span><small>{t("deliveryAddress")}</small>
+      <strong>{address ? addressLine(address) : settings("addAddress")}</strong>
+      {kitchen && <small>{german ? "Demo-Filiale" : "Demo kitchen"} · {kitchen.name}</small>}
+      {address?.deliveryNotes && <small>{address.deliveryNotes}</small>}
+    </span>
+    {address ? <ChevronRight size={18}/> : <Plus size={18}/>}
+  </button>;
+
+  return <PageTransition pageKey={receipt ? "result" : "checkout"} effect="slide">
+    <main className="checkout checkout-flow">
+      <header>
+        <Button isIconOnly variant="secondary" aria-label={t("back")} onPress={back}><BackIcon /></Button>
+        <AnimatedTitle ref={heading} tabIndex={-1}>{receipt ? t("details") : t("checkoutTitle")}</AnimatedTitle>
+      </header>
+      {receipt ? <section className="order-result" data-success={receipt.approved}>
+        <div className="result-symbol">{receipt.approved ? <Check /> : <X />}</div>
+        <h2 role="status">{t(receipt.approved ? "successTitle" : "failureTitle")}</h2>
+        <p>{receipt.approved ? receipt.destination : t("retryHint")}</p>
+        <dl className="checkout-group result-facts">
+          {receipt.approved && <>
+            <div><dt>{t("orderNumber")}</dt><dd>#{orderNumber(receipt.reference)}</dd></div>
+            <div><dt>{t("paymentDate")}</dt><dd>{receipt.date.toLocaleString(locale, {dateStyle:"medium", timeStyle:"short"})}</dd></div>
+            <div><dt>{t("deliveryTime")}</dt><dd>{receipt.scheduledAt ? new Date(receipt.scheduledAt).toLocaleString(locale, {dateStyle:"medium", timeStyle:"short"}) : t("asSoonAsPossible")}</dd></div>
+          </>}
+          <div><dt>{t("payment")}</dt><dd>{receipt.paymentMethod}</dd></div>
+          {receipt.discount > 0 && <>
+            <div><dt>{t("subtotal")}</dt><dd>{money(receipt.subtotal)}</dd></div>
+            <div><dt>{t("discount")}</dt><dd>−{money(receipt.discount)}</dd></div>
+          </>}
+          <div><dt>{dish("total")}</dt><dd>{money(receipt.total)}</dd></div>
+        </dl>
+        <p>{t("demoPayment")}</p>
+        <Button fullWidth onPress={receipt.approved ? () => router.replace(orderHref(receipt.reference)) : back}>
+          {receipt.approved ? home("trackOrder") : t("retryPayment")} <ArrowRight size={18}/>
+        </Button>
+        {receipt.approved && <Button variant="ghost" fullWidth onPress={back}>{t("viewOrders")}</Button>}
+      </section> : !ready || (count > 0 && (!addressesReady || !cardsReady)) ? (
+        <LoadingSkeleton layout="checkout" />
+      ) : !count ? (
+        <div className="list-empty" aria-live="polite">
+          <EmptyArt name="basket" />{dish("empty")}<ButtonLink href="/menu/">{t("menu")}</ButtonLink>
+        </div>
+      ) : <>
+        <section className="checkout-section">
+          <button type="button" className="checkout-summary" data-pizza-tone={tone} data-pizza-id={featured?.id}
+            aria-haspopup="dialog" onClick={() => setPanel("basket")}>
+            <span className="checkout-art" aria-hidden="true">
+              <ProductImage src={featured?.image ?? featuredDrink?.angledPhoto ?? sideImage(lines[0]?.custom?.id) ?? "/orders/pizza.webp"} alt="" width={400} height={400} loading="eager" />
+              {featured && (tone === "pepperoni" || featured.ingredients.includes("freshBasil")) && <Image src={tone === "pepperoni" ? "/menu/ingredients/pepperoni-cinematic.webp" : "/menu/ingredients/freshBasil.webp"}
+                alt="" width={96} height={96} />}
+            </span>
+            <strong>{t("yourOrder")}</strong>
+            <span className="checkout-summary-count">{dish("basketItems", {count})} · {currency.format(subtotal)}</span>
+            <span className="checkout-edit"><Pencil size={14} />{t("editBasket")}</span>
+          </button>
+          <button type="button" className="checkout-add-side" aria-haspopup="dialog" onClick={() => setPanel("sides")}>
+            <Plus size={16}/>{german ? "Getränk hinzufügen" : "Add a drink"}
+          </button>
+          {basketWarnings}
+        </section>
+        <section className="checkout-section">
+          <h2>{t("deliveryHeading")}</h2>
+          <div className="checkout-group">
+            {addressButton}
+            <ScheduleOrder value={scheduledAt} onChange={value => { setScheduledAt(value); setExpiredSchedule(false); }} />
           </div>
-        ) : (
-          <>
-            {(screen === "items" || screen === "delivery") && (
-              <Card className="checkout-summary">
-                <h2>
-                  <PackageOpen />
-                  {t("summary")}
-                  <b>
-                    <span aria-hidden="true"><SlidingNumber number={count} /></span>
-                    <span className="sr-only">{format.number(count)}</span>
-                  </b>
-                </h2>
-                <dl>
-                  {[
-                    [t("amount"), subtotal],
-                    ...(discount ? [[t("discount"), discount]] : []),
-                    [t("total"), total],
-                  ].map(([label, value]) => (
-                    <div key={label}>
-                      <dt>{label}</dt>
-                      <dd>
-                        {money(
-                          Number(value),
-                          label === t("total")
-                            ? subtotal
-                            : Number(value),
-                        )}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </Card>
-            )}
-            {screen === "items" && basketOverLimit && <p role="alert">{german ? `Maximal ${maxBasketLines} Positionen und ${maxLineQuantity} Stück pro Position. Passe deinen Warenkorb an.` : `Adjust your basket to at most ${maxBasketLines} lines and ${maxLineQuantity} items per line.`}</p>}
-            
-            {screen === "items" &&
-              entries.map((item) => {
-                const liveItem = catalogById.get(item.id);
-                const name = liveItem?.name ?? dish(item.key);
-                return <MenuCard key={item.id} item={liveItem ? { ...item, image: catalogImage(liveItem) ?? item.image, price: liveItem.price / 100 } : item} liveName={name} basket={{ quantity:basket[item.id]!, details: undefined, controls:(
-                  <RollingCounter max={undefined} start={basket[item.id]} value={basket[item.id]} label={dish("quantity")+" · "+name} lessLabel={dish("decrease")} moreLabel={dish("increase")} onChange={quantity => {
-                    const next = readBasket();
-                    if (quantity) next[item.id] = quantity;
-                    else delete next[item.id];
-                    localStorage.setItem("yespiz-basket", JSON.stringify(next));
-                    window.dispatchEvent(new Event("storage"));
-                  }} />
-                )}} />;
-              })}
-            {screen === "items" && configured.map(line => {
-              const item = catalogById.get(line.id);
-              const name = item?.name ?? line.name;
-              const image = item && catalogImage(item);
-              const options = [line.size, ...line.toppings.map(id => `+${item?.addOns.find(option => option.id === id)?.name ?? id}`),
-                ...line.removed.map(ingredient => `−${ingredient}`)].filter(Boolean);
-              return <Card key={line.key} className="checkout-card"><Card.Content>
-              <div className="configured-basket-heading">
-                {image && <Image src={image} width={72} height={72} alt="" />}
-                <div className="basket-product-copy">
-                  <ButtonLink href={`/menu/${encodeURIComponent(line.id)}`}>{name}</ButtonLink>
-                  {options.length > 0 && <p>{options.join(" · ")}</p>}
-                </div>
-              </div>
-              
-              {item?.available && <Button size="sm" variant="secondary" aria-expanded={editingLine === line.key}
-                onPress={() => setEditingLine(editingLine === line.key ? "" : line.key)}>
-                {editingLine === line.key ? (german ? "Bearbeitung schließen" : "Close editor") : (german ? "Optionen bearbeiten" : "Edit options")}
-              </Button>}
-              {item?.available && editingLine === line.key && <DishOptions item={item} editing={line} standalone={false}
-                connectionFailed={menuFailed} retry={retryMenu} onDone={() => setEditingLine("")}/>}
-              <div className="basket-product-actions"><strong>{money(displayUnitPrice(line) / 100)}</strong>
-              <RollingCounter max={undefined} start={line.quantity} value={line.quantity} label={`${dish("quantity")} · ${name}`} lessLabel={dish("decrease")} moreLabel={dish("increase")} onChange={quantity => {
-                saveConfiguredBasket(readConfiguredBasket().flatMap(item => item.key !== line.key ? [item] : quantity ? [{ ...item, quantity }] : []));
-              }} />
-              </div>
-            </Card.Content></Card>;
-            })}
-            {screen === "delivery" && (
-              <Card className="checkout-card">
-                <h2>
-                  <MapPin />
-                  {t("location")}
-                  {address && <Button
-                    variant="outline" size="sm"
-                    onPress={() => {
-                      addressForm.reset({ id: address?.id ?? "" });
-                      show("address");
-                    }}
-                  >
-                    {t("edit")} <Pencil />
-                  </Button>}
-                </h2>
-                {address ? <div className="checkout-panel"><b>{address.name}</b><p>{addressLine(address)}</p></div> : (
-                  <div className="checkout-address-empty">
-                    <img className="empty-art" src="/empty/address.webp" alt="" /><strong>{settings("emptyAddress")}</strong>
-                    <p>{settings("addressHint")}</p>
-                    <Button variant="secondary" onPress={() => setAddingAddress(true)}><Plus />{settings("addAddress")}</Button>
-                  </div>
-                )}
-              </Card>
-            )}
-            
-            {screen === "delivery" && <ScheduleOrder value={scheduledAt} onChange={setScheduledAt} />}
-            {screen === "address" && (
-              <form
-                id="checkout-address"
-                className="checkout-form"
-                onSubmit={addressForm.handleSubmit(({ id }) => { saveId(id); show("delivery"); })}
-              >
-                <Controller control={addressForm.control} name="id" render={({ field }) => (
-                  <div className="saved-address-list settings-list" role="group" aria-label={t("selectAddress")}>
-                    {addresses.map(entry => <SavedAddressRow key={entry.id} item={entry}
-                      selected={field.value === entry.id} onPress={() => field.onChange(entry.id)} />)}
-                  </div>
-                )} />
-                <Button type="button" variant="secondary" onPress={() => setAddingAddress(true)}>{settings("addAddress")}</Button>
-                {addressForm.formState.errors.id && <p role="alert">{addressForm.formState.errors.id.message}</p>}
-              </form>
-            )}
-            {screen === "payment" && (
-              <>
-                
-                <Card className="checkout-card">
-                  <h2>
-                    <BadgePercent />
-                    {t("offers")}
-                    {code && (
-                      <span className="checkout-offer-code">
-                        {code}
-                        <Check aria-hidden="true" />
-                      </span>
-                    )}
-                    <Button
-                      size="sm"
-                      onPress={() => {
-                        offerForm.reset({ code });
-                        sheet.current?.showModal();
-                      }}
-                    >
-                      {t(code ? "edit" : "add")}
-                      {code ? <Pencil /> : <Plus />}
+          {expiredSchedule && <p role="alert">{t("scheduleExpired")}</p>}
+        </section>
+        <section className="checkout-section">
+          <h2>{t("paymentHeading")}</h2>
+          <div className="checkout-group">
+            <button type="button" className="checkout-row" aria-haspopup="dialog" onClick={() => setPanel("method")}>
+              <span className="checkout-symbol"><PaymentMark value={paymentMethod}/></span>
+              <span><small>{t("payment")}</small><strong>{paymentMethod}</strong></span>
+              <ChevronRight size={18} />
+            </button>
+            <button type="button" className="checkout-row checkout-offer" aria-haspopup="dialog"
+              onClick={() => {setDraftCode(code); setInvalid(false); setPanel("offer");}}>
+              <span className="checkout-symbol"><BadgePercent size={20}/></span>
+              <span><strong>{code ? t("discount") : t("code")}</strong>
+                {code && <small>{code}</small>}
+              </span>
+              {code ? <Check className="checkout-applied" size={18}/> : <Plus size={18}/>}
+            </button>
+          </div>
+        </section>
+        <footer className="checkout-actions">
+          {discount > 0 && <>
+            <div className="checkout-cost checkout-subtotal"><span>{t("subtotal")}</span>{money(subtotal)}</div>
+            <div className="checkout-cost checkout-saving"><span>{t("discount")}</span><span>−{money(discount)}</span></div>
+          </>}
+          <div className="checkout-total" aria-live="polite" aria-atomic="true">
+            <strong>{dish("total")}</strong><b>{money(total, subtotal)}</b>
+          </div>
+          <Button fullWidth isDisabled={!addressesReady || !cardsReady || !paymentMethod}
+            aria-haspopup="dialog" onPress={() => needsBasketReview ? setPanel("basket") :
+              !address || !kitchen ? editAddress(address) : setPanel("review")}>
+            {needsBasketReview ? t("reviewBasket") : !address ? settings("addAddress") :
+              !kitchen ? (german ? "Lieferort markieren" : "Pin delivery address") :
+              (german ? "Weiter zur Zahlung" : "Continue to payment")} <ArrowRight size={18} />
+          </Button>
+          <p><ShieldCheck size={14} />{t("demoPayment")}</p>
+        </footer>
+        {panel === "sides" && <SideSuggestions configured={configured} onClose={closePanel} />}
+        {panel === "review" && address && <PaymentReview method={paymentMethod} amount={currency.format(total)}
+          destination={addressLine(address)} onClose={closePanel} onConfirm={confirmOrder} />}
+        {panel === "basket" && <BottomSheet title={t("yourOrder")} fitContent closeLabel={t("close")} onClose={closePanel}>
+          {close => <>
+            {basketWarnings}
+            <ul className="checkout-group checkout-products">
+              {lines.map(line => {
+                const custom = line.custom;
+                const item = catalogById.get(custom?.id ?? line.key);
+                const price = custom ? displayUnitPrice(custom) / 100 : item ? item.price / 100 : line.price;
+                const options = custom ? [custom.size, ...custom.toppings.map(id => "+" + (item?.addOns.find(option => option.id === id)?.name ?? id)),
+                  ...custom.removed.map(ingredient => "−" + ingredient)].filter(Boolean).join(" · ") : undefined;
+                return <BasketLine key={line.key} line={line} price={price} editable
+                  name={item?.name} image={item && catalogImage(item)} options={options}>
+                  {custom && item?.available && <>
+                    <Button size="sm" variant="secondary" aria-expanded={editingLine === custom.key}
+                      onPress={() => setEditingLine(editingLine === custom.key ? "" : custom.key)}>
+                      {editingLine === custom.key ? t("close") : (german ? "Optionen bearbeiten" : "Edit options")}
                     </Button>
-                  </h2>
-                </Card>
-                <Card className="checkout-card">
-                  <h2>
-                    <CreditCard />
-                    {t("payment")}
-                  </h2>
-                  {<fieldset aria-label={t("payment")} className="grid gap-2">{methods.map(name =>
-                    <label className="checkout-choice cursor-pointer" key={name}>
-                      <input type="radio" name="paymentMethod" checked={paymentMethod === name} onChange={() => selectMethod(name)}/>{name}
-                    </label>)}</fieldset>}
-                </Card>
-                <dialog
-                  ref={sheet}
-                  aria-labelledby="offer-heading"
-                  className="offer-sheet"
-                >
-                  <form
-                    onSubmit={offerForm.handleSubmit(values => { setCode(values.code); sheet.current?.close(); })}
-                  >
-                    <header>
-                      <Button
-                        isIconOnly
-                        size="lg"
-                        aria-label={t("close")}
-                        onPress={() => sheet.current?.close()}
-                      >
-                        <X />
-                      </Button>
-                      <h2 id="offer-heading">{t("offers")}</h2>
-                    </header>
-                    <label>
-                      {t("code")}
-                      <Input
-                        autoFocus
-                        {...offerForm.register("code")}
-                        aria-invalid={!!offerForm.formState.errors.code}
-                        aria-describedby={offerForm.formState.errors.code ? "code-error" : undefined}
-                        placeholder={t("code")}
-                      />
-                    </label>
-                    {offerForm.formState.errors.code && <p id="code-error" role="alert">{offerForm.formState.errors.code.message}</p>}
-                    <ButtonLink href="/profile/offers?from=checkout" transitionTypes={["slide"]} onNavigate={() => {
-                      history.replaceState({...history.state, yespizOfferPicker:true}, "");
-                      sessionStorage.setItem(checkoutOfferDraft, offerForm.getValues("code"));
-                      sessionStorage.setItem(checkoutOfferDraft + "-applied", code);
-                      sheet.current?.close();
-                    }}>{t("browseOffers")}</ButtonLink>
-                    <footer>
-                      <Button
-                        variant="outline"
-                        onPress={() => sheet.current?.close()}
-                      >
-                        {t("continue")}
-                      </Button>
-                      <Button type="submit">{t("save")}</Button>
-                    </footer>
-                  </form>
-                </dialog>
-              </>
-            )}
-            {addingAddress && <Card className="checkout-card"><Card.Content>
-              <h2>{settings("addAddress")}</h2>
-              <AddressForm inSheet initial={{id:"",name:"",line:""}} onSave={() => {
-                void Promise.resolve();
-              }} />
-              <Button type="button" variant="secondary" onPress={() => setAddingAddress(false)}>{t("back")}</Button>
-            </Card.Content></Card>}
-            <footer className="checkout-bottom">
-              {screen === "address" ? (
-                <Button isDisabled={!addresses.length} type="submit" form="checkout-address">
-                  {t("confirmAddress")}
-                </Button>
-              ) : (
-                <>
-                  <div>
-                    <small>{dish("total")}</small>
-                    <strong>{money(currentQuote ? currentQuote.total / 100 : total, subtotal)}</strong>
-                  </div>
-                  <Button isDisabled={pending || ((hasUnavailableItems || basketOverLimit) ? screen === "items" : screen === "delivery" && (!address))} data-own-sound={screen === "payment" ? "" : undefined} onPress={advance}>
-                    {(hasUnavailableItems || basketOverLimit) && screen !== "items" ? (german ? "Warenkorb prüfen" : "Review basket") :
-                      t(screen === "payment" ? "confirmDemo" : "continue")}
-                  </Button>
-                </>
-              )}
-            </footer>
-          </>
-        )}
-      </main>
-    </PageTransition>
-  );
+                    {editingLine === custom.key && <DishOptions item={item} editing={custom} standalone={false}
+                      connectionFailed={menuFailed} retry={retryMenu} onDone={() => setEditingLine("")}/>}
+                  </>}
+                </BasketLine>;
+              })}
+              <li><Link href="/menu/" className="checkout-more"><Plus size={16}/>{t("addMore")}</Link></li>
+            </ul>
+            <div className="checkout-edit-actions">
+              <div aria-live="polite">{t("subtotal")}<strong>{money(subtotal)}</strong></div>
+              <Button fullWidth isDisabled={editingOptions} onPress={close}>{t("doneEditing")} <Check size={18} /></Button>
+            </div>
+          </>}
+        </BottomSheet>}
+        {panel === "addresses" ? <BottomSheet title={t("deliveryAddress")} fitContent closeLabel={t("close")} onClose={closePanel}>
+          {close => <>
+            <div className="settings-list saved-address-list">
+              {addresses.map(entry => <SavedAddressRow key={entry.id} item={entry} selected={entry.id === address?.id}
+                onPress={() => {saveId(entry.id); close();}} />)}
+            </div>
+            {address && <Button fullWidth variant="secondary" className="mt-4" onPress={() => editAddress(address)}>{t("editAddress")}</Button>}
+            <Button fullWidth className="mt-3" onPress={() => editAddress()}><Plus size={18}/>{settings("addAddress")}</Button>
+            {addressEditor}
+          </>}
+        </BottomSheet> : addressEditor}
+        {panel === "method" && <BottomSheet fitContent title={t("payment")} closeLabel={t("close")} onClose={closePanel}>
+          {close => <div className="checkout-group method-options">
+            {methods.map(value => <button type="button" className="checkout-row" key={value} aria-pressed={paymentMethod === value}
+              onClick={() => {selectMethod(value); close();}}>
+              <span className="checkout-symbol"><PaymentMark value={value}/></span>
+              <strong>{value}</strong>{paymentMethod === value && <Check size={18}/>}
+            </button>)}
+          </div>}
+        </BottomSheet>}
+        {panel === "offer" && <BottomSheet fitContent title={t("offers")} closeLabel={t("close")} onClose={closePanel}>
+          {close => <form className="checkout-picker" onSubmit={event => {
+            event.preventDefault();
+            if (draftCode.trim() !== offerCode) { setInvalid(true); return; }
+            setCode(offerCode);
+            close();
+          }}>
+            <label>{t("code")}
+              <Input value={draftCode} autoComplete="off" maxLength={80} aria-invalid={invalid}
+                onChange={event => {setDraftCode(event.target.value); setInvalid(false);}} />
+            </label>
+            {invalid && <p role="alert">{t("invalid")}</p>}
+            <ButtonLink href="/profile/offers?from=checkout" transitionTypes={["slide"]} onNavigate={() => {
+              history.replaceState({...history.state, yespizOfferPicker:true}, "");
+              sessionStorage.setItem(checkoutOfferDraft, draftCode);
+            }}>{t("browseOffers")} <ChevronRight size={16}/></ButtonLink>
+            <Button type="submit" fullWidth isDisabled={!draftCode.trim()}>{t("applyCode")}</Button>
+            {code && <Button type="button" variant="ghost" fullWidth onPress={() => { setCode(""); close(); }}>{t("removeCode")}</Button>}
+          </form>}
+        </BottomSheet>}
+      </>}
+    </main>
+  </PageTransition>;
 }
 

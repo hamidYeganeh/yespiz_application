@@ -1,8 +1,11 @@
 "use client";
+import { BackIcon } from "@/shared/icons/back-icon";
+import { shoppingStorage } from "@/lib/app-entry";
 
-import { startTransition, useEffect, useLayoutEffect, useState, useSyncExternalStore, useRef } from "react";
+import { startTransition, useEffect, useState, useSyncExternalStore } from "react";
+import { AnimatedTitle } from "@/components/ui/animated-title";
 import { useRouter } from "next/navigation";
-import { orderHref } from "../order-href";
+import { CancelOrderSheet } from "./cancel/cancel-order";
 import Image from "next/image";
 import { BackLink } from "../../components/back-link";
 import { useTranslations } from "next-intl";
@@ -16,10 +19,16 @@ import {
   PageTransition,
   PageTransitionShared,
 } from "../../components/page-transition";
-import { AnimatePresence, motion } from "motion/react";
-import { transition, useTempoTransition, useShouldReduceMotion } from "@animate-ui/react/utils/motion";
+import { BottomSheet } from "@/components/ui/xevrion-stacked-drawer";
+import { Bike, Check, ChevronRight, ChefHat, History, House, MessageCircle, Phone, ShoppingBag, Star, Store, Clock3, X } from "lucide-react";
+import { orderNumber } from "../order-href";
+import { useShouldReduceMotion } from "@animate-ui/react/utils/motion";
 import { DeliveryMap } from "./delivery-map";
+import { kitchenFor } from "../../profile/delivery-area";
+import { demoDuration, milestones, type StoredOrder } from "../order-data";
+import { trackingStart } from "../use-order";
 
+const stageIcons = [ChefHat, ShoppingBag, Bike, House];
 const name = "Rayford Chenail",
   model = "Yamaha MX King",
   plate = "HSW 4736 XK",
@@ -46,41 +55,13 @@ function subscribeOrder(listener: () => void) {
   };
 }
 
-function StatusText({ text }: { text: string }) {
-  const node = useRef<HTMLSpanElement>(null);
-  const initial = useRef(text);
-  useLayoutEffect(() => {
-    const el = node.current;
-    if (!el || el.textContent === text) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = text; return; }
-    el.classList.add("is-exit");
-    const duration = parseFloat(getComputedStyle(el).getPropertyValue("--text-swap-dur"));
-    const timer = window.setTimeout(() => {
-      el.textContent = text;
-      el.classList.remove("is-exit");
-      el.classList.add("is-enter-start");
-      void el.offsetHeight;
-      el.classList.remove("is-enter-start");
-    }, duration);
-    return () => { clearTimeout(timer); el.classList.remove("is-exit"); };
-  }, [text]);
-  return <span ref={node} className="t-text-swap">{initial.current}</span>;
-}
-
-const milestones = [
-  { at: 0, label: "heading", icon: "chef-hat" },
-  { at: .22, label: "pickedUp", icon: "shopping-bag" },
-  { at: .35, label: "onWay", icon: "motorcycle" },
-  { at: 1, label: "delivered", icon: "check-circle" },
-] as const;
-const demoDuration = 120000;
-
-export function OrderTracking({ orderId }: { orderId: string }) {
+export function OrderTracking({ orderId, order }: { orderId: string; order?: StoredOrder }) {
   const t = useTranslations("Application.order");
   const backLabel = useTranslations("Application.profile")("back");
   const [profile, setProfile] = useState(false);
   const [avatarSource, setAvatarSource] = useState("courier-card-avatar");
   const [portraitOpen, setPortraitOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const router = useRouter();
   const showProfile = (open: boolean, source = "courier-card-avatar") =>
@@ -91,36 +72,42 @@ export function OrderTracking({ orderId }: { orderId: string }) {
   const key = `yespiz-cancelled-${orderId}`;
   const cancelled = useSyncExternalStore(
     subscribeOrder,
-    () => localStorage.getItem(key) === "yes",
+    () => shoppingStorage().getItem(key) === "yes",
     () => false,
   );
   const [history, setHistory] = useState(false);
   const [progress, setProgress] = useState(0);
   const [started, setStarted] = useState(0);
-  const stagger = useTempoTransition(transition.reveal);
-  const reveal = useTempoTransition(transition.disclosure);
+  const closeLabel = useTranslations("Application.checkout")("close");
   const reduce = useShouldReduceMotion();
+  const date = order?.date;
+  const scheduledAt = order?.scheduledAt;
   useEffect(() => {
     const startKey = "yespiz-tracking-start-" + orderId;
-    const start = Number(localStorage.getItem(startKey)) || Date.now();
-    localStorage.setItem(startKey, String(start));
-    setStarted(start);
-    const stopped = cancelled ? Number(localStorage.getItem(key + "-at")) || start : 0;
-    let timer = 0;
+    const start = trackingStart({ reference: orderId, scheduledAt, date: date ?? "" }) || Date.now();
+    shoppingStorage().setItem(startKey, String(start));
+    const stopped = cancelled ? Number(shoppingStorage().getItem(key + "-at")) || start : 0;
     const tick = () => {
+      setStarted(start);
       const fraction = Math.min(1, Math.max(0, ((stopped || Date.now()) - start) / demoDuration));
       setProgress(fraction);
       if (fraction === 1 && !cancelled) {
-        localStorage.setItem("yespiz-delivered-" + orderId, "yes");
-        
+        shoppingStorage().setItem("yespiz-delivered-" + orderId, "yes");
         window.dispatchEvent(new Event("storage"));
       } else if (!cancelled) timer = window.setTimeout(tick, reduce ? 1000 : 200);
     };
-    tick();
+    let timer = window.setTimeout(tick, 0);
     return () => clearTimeout(timer);
-  }, [orderId, cancelled, key, reduce]);
-  const reached = milestones.filter(step => step.at <= progress);
-  const state = reached[reached.length - 1]!;
+  }, [orderId, cancelled, key, reduce, date, scheduledAt]);
+  const scheduled = Boolean(scheduledAt && progress === 0);
+  const reached = scheduled ? [] : milestones.filter(step => step.at <= progress);
+  const state = reached.at(-1) ?? milestones[0];
+  const pickup = milestones[1].at;
+  const hasDriver = !cancelled && progress >= pickup && progress < 1;
+  const journey = Math.max(0, (progress - pickup) / (1 - pickup));
+  const seconds = Math.ceil((1 - progress) * demoDuration / 1000);
+  const stage = Math.max(0, reached.length - 1);
+  const status = cancelled ? "cancelled" : scheduled ? "scheduled" : state.label;
   return (
     <main className="order-screen">
       <PageTransition
@@ -137,9 +124,9 @@ export function OrderTracking({ orderId }: { orderId: string }) {
                 aria-label={t("tracking")}
                 onPress={() => showProfile(false)}
               >
-                <Icon name="chevron-left" />
+                <BackIcon />
               </Button>
-              <h1>{t("profile")}</h1>
+              <AnimatedTitle>{t("profile")}</AnimatedTitle>
             </header>
             <div className="driver-identity">
               <button className="portrait-trigger" aria-label={t("viewPortrait",{name})} onClick={()=>setPortraitOpen(true)}>
@@ -221,34 +208,47 @@ export function OrderTracking({ orderId }: { orderId: string }) {
               href="/orders"
               aria-label={backLabel}
             >
-              <Icon name="chevron-left" />
+              <BackIcon />
             </BackLink>
-            <DeliveryMap progress={progress}
-              openDriver={() => showProfile(true, "courier-pin-avatar")}
+            <div className="tracking-heading">
+              <strong>{t("tracking")}</strong><span>#{orderNumber(orderId)}</span>
+            </div>
+            <button type="button" className="tracking-history" aria-label={t("history")} aria-haspopup="dialog"
+              onClick={() => setHistory(true)}><History size={21} /></button>
+            <DeliveryMap progress={journey} destination={order?.point} kitchenId={order?.kitchenId}
+              openDriver={hasDriver ? () => showProfile(true, "courier-pin-avatar") : undefined}
             />
             <section className="delivery-sheet">
-              <div className="tracking-status"><h1 aria-live="polite"><Icon name={cancelled ? "close-x" : state.icon} /><StatusText text={t(cancelled ? "cancelled" : state.label)} /></h1>
-                <Button size="sm" variant="secondary" aria-expanded={history} aria-controls="order-history" onPress={() => setHistory(!history)}>
-                  {t("history")} <Icon name={history ? "chevron-up" : "chevron-down"} />
-                </Button></div>
-              <AnimatePresence initial={false}>{history && <motion.div id="order-history" style={{overflow:"hidden"}}
-                initial={{height:0,opacity:0}} animate={{height:"auto",opacity:1}} exit={{height:0,opacity:0}} transition={reduce ? {duration:0} : reveal}>
-                <ol className="order-timeline">{reached.map((step, index) => <motion.li key={step.label}
-                  initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                  transition={{ ...stagger, delay: Math.min(index, 5) * .08 }}><Icon name={step.icon} />{t(step.label)}
-                  {started > 0 && <time>{new Date(started + demoDuration * step.at).toLocaleTimeString(document.documentElement.lang,{hour:"2-digit",minute:"2-digit"})}</time>}</motion.li>)}
-                  {cancelled && <li><Icon name="close-x" />{t("cancelled")}</li>}</ol>
-              </motion.div>}</AnimatePresence>
-              <button
+              <div className="tracking-status">
+                <div>
+                  <span className="tracking-kicker">{t("deliveryStatus")}</span>
+                  <AnimatedTitle aria-live="polite">{t(status)}</AnimatedTitle>
+                </div>
+                {!cancelled && progress < 1 && started > 0 && <div className="tracking-eta">
+                  <Clock3 size={16} aria-hidden />
+                  {scheduled ? <time>{new Date(started).toLocaleTimeString(document.documentElement.lang, {hour:"2-digit",minute:"2-digit"})}</time> :
+                    <time aria-label={t("remaining", {seconds})}>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</time>}
+                </div>}
+              </div>
+              <button type="button" className="tracking-steps" aria-haspopup="dialog" aria-label={t("history")} onClick={() => setHistory(true)}>
+                {milestones.map(({label, at}, i) => {
+                  const Symbol = stageIcons[i]!;
+                  const fill = i === 0 ? 0 : Math.max(0, Math.min(1, (progress - milestones[i - 1]!.at) / (at - milestones[i - 1]!.at)));
+                  return <span key={label} data-state={scheduled ? "next" : i < stage ? "done" : i === stage ? "current" : "next"}>
+                    {i > 0 && <i><span style={{transform: `scaleX(${fill})`}} /></i>}
+                    <b>{i < stage ? <Check size={17} strokeWidth={3} /> : <Symbol size={18} />}</b>
+                  </span>;
+                })}
+              </button>
+              {hasDriver ? <button
                 className="driver-row"
                 onClick={() => showProfile(true)}
-                aria-label={t("profile")}
               >
                 <PageTransitionShared
                   name="courier-card-avatar"
                   className="courier-avatar"
                 >
-                  <Portrait size={68} />
+                  <Portrait size={52} />
                 </PageTransitionShared>
                 <span>
                   <b>
@@ -264,10 +264,7 @@ export function OrderTracking({ orderId }: { orderId: string }) {
                 </span>
                 <span>
                   <b>
-                    <i>
-                      <Icon name="star-full" />
-                    </i>{" "}
-                    4.5
+                    <Star size={14} fill="currentColor" /> 4.8
                   </b>
                   <small>
                     <PageTransitionShared name="courier-plate">
@@ -275,7 +272,10 @@ export function OrderTracking({ orderId }: { orderId: string }) {
                     </PageTransitionShared>
                   </small>
                 </span>
-              </button>
+                <ChevronRight size={17} />
+              </button> : <div className="tracking-pickup">
+                <Store size={23} /><span><b>Yespiz</b><small>{kitchenFor(order?.point, order?.kitchenId)?.name ?? "Bauernmarkt"} · {t("city")}</small></span>
+              </div>}
             </section>
           </>
         )}
@@ -286,25 +286,42 @@ export function OrderTracking({ orderId }: { orderId: string }) {
             variant="danger"
             className="cancel-order"
             isDisabled={cancelled || progress >= 1}
-            onPress={() => router.push(orderHref(orderId, true), {transitionTypes:["slide"]})}
+            aria-haspopup="dialog"
+            onPress={() => setCancelOpen(true)}
           >
-            <Icon name="close-x" />
+            <X size={16} />
             {t(cancelled ? "cancelled" : "cancel")}
           </Button>
-          <HeroLink className={buttonVariants({variant:"secondary",className:"call-driver"})} href={`tel:${phone}`} aria-label={t("call")}>
-            <Icon name="telephone-1" />
-          </HeroLink>
+          {hasDriver && <HeroLink className={buttonVariants({variant:"secondary",className:"call-driver"})} href={`tel:${phone}`} aria-label={t("call")}>
+            <Phone size={20} />
+          </HeroLink>}
           <HeroLink className={buttonVariants({variant:"primary"})} href={`sms:${phone}`} aria-label={t("message")}>
-            <Icon name="chat-dot" />
+            <MessageCircle size={19} />{t("chat")}
           </HeroLink>
         </div>
       </footer>
       <Modal.Backdrop isOpen={portraitOpen} onOpenChange={setPortraitOpen} isDismissable>
         <Modal.Container><Modal.Dialog className="portrait-lightbox" aria-label={name}>
-          <Modal.CloseTrigger /><Image src="/orders/driver.webp" alt={name} width={480} height={480} />
+          <Modal.CloseTrigger data-android-back="" /><Image src="/orders/driver.webp" alt={name} width={480} height={480} />
         </Modal.Dialog></Modal.Container>
       </Modal.Backdrop>
 
+      {history && <BottomSheet title={t("history")} fitContent closeLabel={closeLabel} onClose={() => setHistory(false)}>
+        {() => <ol className="order-timeline">
+          {scheduled && !cancelled && <li><Clock3 size={19} />{t("scheduled")}</li>}
+          {reached.map((step, index) => {
+            const Symbol = stageIcons[index]!;
+            const at = new Date(started + demoDuration * step.at);
+            return <li key={step.label} style={{animationDelay: `${index * 50}ms`}}>
+              <Symbol size={19} />{t(step.label)}
+              <time dateTime={at.toISOString()}>{at.toLocaleTimeString(document.documentElement.lang,{hour:"2-digit",minute:"2-digit"})}</time>
+            </li>;
+          })}
+          {cancelled && <li><X size={19} />{t("cancelled")}</li>}
+        </ol>}
+      </BottomSheet>}
+      {cancelOpen && <CancelOrderSheet orderId={orderId} onClose={() => setCancelOpen(false)}
+        onCancelled={() => router.replace("/orders/?tab=cancelled")} />}
     </main>
   );
 }

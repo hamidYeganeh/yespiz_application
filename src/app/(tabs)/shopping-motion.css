@@ -1,0 +1,138 @@
+.catalog-product-preview {
+  position: fixed;
+  inset-inline: 0;
+  width: min(100%, var(--app-width));
+  margin-inline: auto;
+}
+
+.catalog-product-preview {
+  z-index: 20;
+  inset-block: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  scrollbar-width: none;
+}
+
+.catalog-product-preview:has(> .pantry-layout[data-basket-sliding]) { overflow: hidden; }
+.catalog-product-preview[data-flight] .pantry-pizza { animation: none; }
+.pizza-return {
+  position: fixed;
+  z-index: 21;
+  aspect-ratio: 1;
+  container-type: inline-size;
+  pointer-events: none;
+}
+.pizza-return .pantry-pizza { width: 100%; animation: none; }
+.pizza-return .pantry-layer i { animation: none; }
+.pizza-return-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 .7rem .62rem rgb(53 28 5 / 27%));
+}
+/* A second tap on the opening card must not hit the purchase action underneath. */
+.catalog-product-preview[data-entering] .dish-purchase { pointer-events: none; }
+
+html:has(.main-tabs[data-basket-sliding]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.main-tabs[data-basket-sliding] {
+  --basket-travel: calc(var(--basket-viewport) - var(--basket-top));
+  --basket-lift: calc(var(--basket-travel) * var(--basket-progress));
+  --basket-dock-progress: clamp(0, (var(--basket-progress) - var(--basket-start)) * 8, 1);
+  --basket-icon-progress: clamp(0, (var(--basket-progress) - var(--basket-start)) * 2.5, 1);
+  --basket-handoff: calc(min(var(--basket-start), var(--basket-progress)) * var(--basket-travel) * (1 - var(--basket-dock-progress)));
+  --basket-corner: calc(clamp(1.75rem, 9vw, 2.75rem) * min(1, var(--basket-progress) * 8));
+  min-height: var(--catalog-height);
+}
+
+.main-tabs[data-basket-sliding]::before,
+.main-tabs[data-basket-sliding] .catalog-surface {
+  position: fixed;
+  inset: 0 0 auto;
+  width: min(100%, var(--app-width));
+  height: var(--basket-viewport);
+  margin-inline: auto;
+}
+
+.main-tabs[data-basket-sliding]::before {
+  content: "";
+  z-index: 11;
+  background: var(--basket-bg);
+  pointer-events: none;
+}
+
+.main-tabs[data-basket-sliding] .catalog-surface {
+  z-index: 12;
+  overflow: clip;
+  border-radius: 0 0 var(--basket-corner) var(--basket-corner);
+  background: var(--surface);
+  transform: translate3d(0, calc(-1 * var(--basket-lift)), 0);
+}
+
+.main-tabs[data-basket-sliding] .catalog-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: rgb(0 0 0 / calc(18% * var(--basket-progress)));
+  pointer-events: none;
+}
+
+/* Keep the catalog visible under the shade as it travels up. */
+.main-tabs[data-basket-sliding] .catalog-surface::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 7;
+  inset: auto 0 0;
+  height: calc(96px + var(--dock-bottom));
+  background: linear-gradient(transparent, rgb(0 0 0 / 32%) 55%, rgb(0 0 0 / 78%));
+}
+
+.main-tabs[data-basket-sliding] .main-tab-viewport {
+  margin-block-start: calc(-1 * var(--basket-scroll));
+  transform-origin: center calc(var(--basket-scroll) + var(--basket-viewport));
+  scale: calc(1 - .045 * min(1, var(--basket-progress) * 8));
+  /* Move the bottom padding offscreen so the last row stays in the peek. */
+  translate: 0 calc((var(--feed-stack, 6rem) + 1rem + env(safe-area-inset-bottom)) * var(--basket-progress));
+}
+
+.main-tabs[data-basket-sliding] :is(.catalog-surface, .home-content) {
+  transition: none;
+}
+
+.main-tabs[data-basket-sliding] .catalog-layer > .feed-dock::before {
+  display: none;
+}
+
+.main-tabs[data-basket-sliding] .feed-dock {
+  z-index: 17;
+  /* The nav has its own inline opacity from Motion. Fade the entire dock. */
+  opacity: calc(1 - var(--basket-icon-progress));
+  translate: 0 calc(-1 * var(--basket-handoff));
+}
+
+.main-tabs[data-basket-sliding] .feed-dock > :is(.dock-button, .home-nav, .home-order-card) {
+  pointer-events: none;
+}
+
+.main-tabs[data-basket-sliding] .feed-dock > :is(.dock-profile, .home-nav) {
+  opacity: calc(1 - var(--basket-dock-progress));
+  scale: calc(1 - .32 * var(--basket-dock-progress));
+}
+
+.main-tabs[data-basket-sliding] .feed-dock > .home-nav {
+  translate: 0 calc(24px * var(--basket-dock-progress));
+}
+
+.main-tabs[data-basket-sliding] .dock-basket-icon {
+  rotate: calc(-90deg * var(--basket-icon-progress));
+  scale: calc(1 - var(--basket-icon-progress));
+}
+

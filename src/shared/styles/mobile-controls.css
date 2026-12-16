@@ -1,15 +1,71 @@
 /* Shared mobile controls for the customer and courier apps. */
+/* Use one type scale for field values, including segmented and search inputs. */
+.input,
+.glass-field,
+.search-field__input,
+.date-input-group__input,
+.select__value,
+.otp-digit,
+textarea,
+select,
+input[type="date"],
+input[type="time"] {
+  font-size: .9375rem;
+  font-weight: 500;
+}
+
+/* HeroUI renders a separate label. Native labels also wrap the field itself. */
+.label:not(.label--invalid, [data-invalid="true"] *, [aria-invalid="true"] *),
+label:has(> :is(.input, .glass-field, textarea, select, input[type="date"], input[type="time"])) {
+  color: #747474;
+}
+label > :is(select, input[type="date"], input[type="time"]) {
+  color: var(--field-foreground);
+}
+
 .auth-screen .auth-primary, .auth-screen .auth-provider, .courier-shell .primary {
   width:100%;
   min-height:3.5rem;
   border-radius:100vmax;
+}
+.auth-screen .auth-provider {
   font-size:1rem;
   font-weight:600;
+}
+/* HeroUI also defaults to primary for search chips, filter tabs and the message icon. */
+.button.button--primary:not(.button--icon-only, .browse-recent *, .browse-tabs *, .contact-footer a),
+.primary-action,
+.courier-shell .primary {
+  font-size: .9375rem;
+  font-weight: 800;
+}
+/* Keep destructive actions independent of the theme's error text and badges. */
+.button.button--danger {
+  --button-bg: #ffc7c7;
+  --button-bg-hover: var(--button-bg);
+  --button-bg-pressed: var(--button-bg);
+  --button-fg: #d00000;
+  border: 1px solid #c05a5a;
+  font-size: .9375rem;
+  font-weight: 700;
 }
 .auth-primary.button, .courier-shell .primary {
   background:var(--accent);
   color:var(--accent-foreground);
 }
+/* HeroUI tabs and the button/link tabs used for catalog filters. */
+[role="tab"],
+.browse-tabs .button,
+.home-shortcuts [data-category],
+.help-tabs .button,
+.courier-shell .courier-tabs button {
+  font-weight: 500;
+
+  &:is([aria-selected="true"], [aria-current="true"], [aria-pressed="true"]) {
+    font-weight: 800;
+  }
+}
+
 .help-tabs, .courier-shell .courier-tabs {
   display:flex;
   background:var(--foreground);

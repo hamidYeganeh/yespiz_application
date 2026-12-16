@@ -1,0 +1,67 @@
+.invite-friends {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-block: clamp(.25rem, 3svh - .5rem, 2rem) max(1rem, env(safe-area-inset-bottom));
+}
+.invite-friends > h2 {
+  font-size: clamp(2rem, 11.6vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -.025em;
+}
+.invite-friends > p {
+  margin-top: .3rem;
+  color: var(--profile-secondary-text);
+  font-size: clamp(.85rem, 4.25vw, 1rem);
+}
+.invite-art {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  width: min(calc(100% + 1rem), 24rem, max(17rem, 40svh));
+  aspect-ratio: 1;
+  margin-top: clamp(.5rem, 2svh, 1.6rem);
+}
+.invite-art > * { grid-area: 1 / 1; min-width: 0; min-height: 0; }
+.invite-art img { width: 100%; height: auto; }
+:is(.light, .default) .invite-art img { filter: brightness(.58); }
+.invite-art canvas { width: 69.5%; aspect-ratio: 1; border-radius: 10.5%; image-rendering: pixelated; }
+.invite-badge {
+  display: grid;
+  place-items: center;
+  width: 19%;
+  aspect-ratio: 1;
+  border: .3rem solid #fffcf4;
+  border-radius: 50%;
+  background: #080808;
+  color: var(--accent);
+  font-size: clamp(2.1rem, min(12.5vw, 5svh), 3rem);
+}
+.invite-badge .freud-icon { rotate: 32deg; }
+.invite-code { display: flex; align-items: center; gap: .45rem; margin-top: -.25rem; }
+.invite-code strong { font-size: 1.4rem; font-weight: 800; letter-spacing: -.025em; user-select: all; }
+.settings-screen .invite-code .button.button--icon-only {
+  width: 44px;
+  height: 44px;
+  color: var(--focus);
+  background: transparent;
+}
+.invite-code .button svg { width: 1.5rem; height: 1.5rem; }
+.invite-status { min-height: clamp(1.5rem, 4svh, 2.5rem); font-size: .8125rem; color: var(--focus); }
+.invite-actions { display: grid; width: min(calc(100% - .5rem), 25rem); gap: .85rem; }
+.invite-actions .button {
+  min-height: 3.5rem;
+  gap: .85rem;
+  border-radius: 999px;
+  font-weight: 800;
+}
+.invite-actions .button--secondary { font-size: .9375rem; color: var(--surface-foreground); background: var(--surface-secondary); }
+.invite-actions .button svg { width: 1.4rem; height: 1.4rem; stroke-width: 2.3; }
+.invite-friends .stacked-drawer { text-align: start; }
+@media (max-height: 680px) {
+  .invite-friends { padding-block: 0 env(safe-area-inset-bottom); }
+  .invite-art { width: min(100%, max(16rem, 40svh)); }
+  .invite-actions { gap: .6rem; }
+}

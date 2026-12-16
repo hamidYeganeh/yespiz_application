@@ -1,6 +1,12 @@
-.ratings-page {
+.stacked-drawer-panel.reviews-sheet {
+  top: max(10%, var(--sheet-top), env(safe-area-inset-top));
+}
+.reviews-content {
+  flex: none;
   --rating-fill: var(--accent);
-  --rating-star: var(--accent);
+  --rating-star: #b76a00;
+}
+.ratings-page {
   max-width: var(--app-width);
   min-height: 100svh;
   margin-inline: auto;
@@ -8,6 +14,7 @@
   background: var(--surface);
   color: var(--surface-foreground);
 }
+.dark .reviews-content { --rating-star: #ffbf46; }
 .ratings-page > header, .rating-bars li, .rating-card .card__header {
   display: flex;
   align-items: center;
@@ -50,11 +57,12 @@
 }
 .rating-average strong { font-size: 3rem; line-height: 1.2; }
 .rating-stars {display:inline-flex;align-items:center;gap:.06em;font-size:clamp(1.2rem,5vw,1.65rem);line-height:1}
-.rating-star-cell {position:relative;width:1em;height:1em;color:color-mix(in srgb,var(--accent) 28%,transparent)}
+.rating-star-cell {position:relative;width:1em;height:1em;color:color-mix(in srgb,var(--foreground) 16%,transparent)}
 .rating-star-cell :is(svg,.freud-icon) {display:block;width:1em;height:1em;max-width:none}
 .rating-star-fill {color:var(--rating-star);position:absolute;inset:0 auto 0 0;overflow:hidden}
 .rating-card .rating-stars {margin-inline-start:auto;font-size:.92rem;flex-shrink:0}
 .review-count,.review-count > span {display:inline-flex;align-items:center;line-height:1.2}
+.review-count { font-size: clamp(.7rem, 3.35vw, .875rem); color: var(--muted); }
 .review-count-label {margin-inline-start:.25em}
 .rating-bars { display: grid; gap: .35rem; padding-inline-start: 1rem; }
 .rating-bars li { gap: var(--card-gap); }

@@ -36,14 +36,273 @@
 .menu-card-copy p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: var(--text-sm); line-height: 1.35; }
 .menu-card-copy b { white-space: nowrap; margin-top: var(--card-gap); padding-inline-end: var(--cutout); font-size: var(--text-xl); font-weight: 800; font-variant-numeric: tabular-nums; }
 .menu-card-bag { position: absolute; right: 0; bottom: 0; width: var(--bag-size); height: var(--bag-size); font-size: var(--text-xl); display: grid; place-items: center; border-radius: 50%; background: var(--menu-tile-surface, var(--surface-secondary)); color: var(--surface-foreground); border: 1px solid var(--border); }
-.menu-card .menu-card-save { position: absolute; top: var(--lift); right: var(--spacing); border-radius: 50%; background: var(--surface); color: var(--surface-foreground); }
-.menu-card .menu-card-save[aria-pressed=true] { color: var(--danger); }
+.menu-card .menu-card-save { position: absolute; top: var(--lift); right: var(--spacing); width: 2.75rem; height: 2.75rem; }
+.menu-card-save .lk { width: 100%; min-width: 0; padding: 0; border-radius: 50%; }
+.menu-card-save .lk:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.menu-card-save .lk[data-liked] .lk-glyph { color: var(--favorite-color, var(--danger)); }
 .menu-card-wide { --lift: var(--spacing); }
 .menu-card-wide .menu-card-link { grid-template-columns: clamp(5rem,25vw,7.5rem) minmax(0,1fr); align-items: center; gap: var(--page-gutter); padding: var(--card-gap) var(--page-gutter); }
 .menu-card-wide .menu-card-copy { padding: var(--card-gap) var(--cutout) var(--card-gap) 0; gap: var(--spacing); }
 .menu-card-wide .menu-card-copy b { margin-top: var(--spacing); padding: 0; }
 .menu-card-wide .menu-card-save { top: var(--card-gap); right: var(--card-gap); }
 .menu-card-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.menu-card-quick-control { position: absolute; right: 0; bottom: 0; }
+
+.menu-card.menu-card-tall {
+  --card-radius: 1.4rem;
+  --lift: 0px;
+  container-type: inline-size;
+  grid-template-rows: 1fr auto;
+  gap: 0;
+  overflow: clip;
+  color: var(--surface-secondary-foreground);
+  background: radial-gradient(ellipse at 42% 52%,
+    color-mix(in srgb, var(--surface-secondary) 88%, currentColor), var(--surface-secondary) 78%);
+}
+.menu-card-tall::before { content: none; }
+.menu-card-tall .menu-card-link {
+  --inset: clamp(.55rem, 7cqi, 1rem);
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  padding: 0;
+}
+/* Keep the price tappable while leaving the counter and heart independent. */
+.menu-card-tall .menu-card-link::after { content: ""; position: absolute; inset: 0; }
+.menu-card-tall .menu-card-link:focus-visible { outline-offset: -3px; outline-color: currentColor; }
+.menu-card-tall .menu-card-copy {
+  grid-row: 1;
+  gap: .25rem;
+  padding: var(--inset) var(--inset) .25rem;
+  min-height: 3rem;
+}
+.menu-card-tall .menu-card-copy strong {
+  font-size: clamp(.875rem, 9.2cqi, 1.25rem);
+  line-height: 1.06;
+  min-height: 2.12em;
+  overflow-wrap: anywhere;
+}
+.menu-card-tall:has(> .menu-card-save) .menu-card-copy strong { padding-right: 2.25rem; }
+.menu-card-tall .menu-card-copy strong > span { white-space: normal; text-wrap: balance; }
+.menu-card-tall:lang(de) .menu-card-copy strong { font-size: clamp(.72rem, 8.3cqi, 1.15rem); hyphens: auto; }
+.menu-card-tall .menu-card-copy .menu-recipe {
+  font-size:clamp(.65rem,6.6cqi,.8rem);
+  font-weight:500;
+  color:color-mix(in srgb, currentColor 74%, var(--surface-secondary));
+  line-height:1.28;
+  min-height:2.56em;
+  margin-top:-.1rem;
+}
+.menu-card-tall .menu-card-copy small { font-size: .75rem; }
+.menu-card-tall .menu-card-photo {
+  position: relative;
+  max-width: none;
+  width: 92%;
+  filter: drop-shadow(0 1.5cqi 1.1cqi rgb(0 0 0 / 22%))
+    drop-shadow(2cqi 5cqi 4cqi rgb(0 0 0 / 30%));
+  pointer-events: none;
+}
+/* Fade the Android shadow to transparent outside the photo's square bounds. */
+html[data-android] .menu-card-tall .menu-card-photo { filter: none; isolation: isolate; }
+html[data-android] .menu-card-tall .menu-card-photo::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -8% -10% -18%;
+  background:
+    radial-gradient(ellipse 42% 40% at 50% 49%, #0005 87%, transparent 100%),
+    radial-gradient(ellipse 49% 46% at 51% 53%, #0005 65%, #0002 82%, transparent 100%);
+}
+.menu-card-tall .menu-card-bag { right: .5rem; bottom: .5rem; width: 2.5rem; height: 2.5rem; }
+.menu-card-tall:not(:has(> .menu-card-quick-control)) .menu-card-link { padding-bottom: 3.5rem; }
+.menu-card-tall .menu-card-copy b {
+  position: absolute;
+  left: var(--inset);
+  bottom: .5rem;
+  padding: 0;
+  margin: 0;
+  line-height: 2.5rem;
+}
+.menu-card.menu-card-tall .menu-card-save {
+  top: .25rem;
+  right: .25rem;
+  --favorite-color: #ff7195;
+}
+.menu-card-tall .menu-card-save .lk {
+  border: 4px solid transparent;
+  background: rgb(16 16 16 / 84%) padding-box;
+  color: white;
+}
+@container (width < 10rem) {
+  .menu-card.menu-card-tall .menu-card-save { top: 0; right: 0; }
+  .menu-card-tall .menu-card-save .lk { border-width: 6px; }
+}
+@container (width < 11.5rem) {
+  .menu-card-tall:lang(de) .menu-card-copy { padding-inline: .5rem .25rem; }
+  .menu-card-tall:lang(de) .menu-card-copy strong { letter-spacing: -.05em; }
+}
+.menu-card-tall > .menu-card-quick-control {
+  position: relative;
+  isolation: isolate;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .2rem;
+  padding: 0 5cqi .4rem 7cqi;
+}
+.menu-card-tall > .menu-card-quick-control::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -1.6rem 0 0;
+  background: linear-gradient(transparent, var(--surface-secondary));
+}
+.menu-card-tall .card-basket-error { color: var(--danger); }
+.menu-card-tall .menu-card-quick-control > strong {
+  font-size: clamp(1rem, 11cqi, 1.5rem);
+  font-weight: 800;
+  letter-spacing: -.05em;
+  line-height: 1.1;
+}
+.menu-card-tall .card-basket-control { margin-left: auto; pointer-events: auto; }
+.menu-card-tall .card-basket-add,
+.menu-card-tall .card-basket-control .rct {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  color: var(--accent-foreground);
+  min-height: 2.75rem;
+}
+.menu-card-tall .card-basket-add::before,
+.menu-card-tall .card-basket-control .rct::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 4px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.menu-card-tall .card-basket-control .rct::before { inset-inline: 0; }
+.menu-card-tall .card-basket-add { width: 2.75rem; }
+.menu-card-tall .card-basket-control .rct {
+  padding: 0;
+  gap: 0;
+  height: 2.75rem;
+}
+.menu-card-tall .card-basket-control .rct-btn:hover { background: transparent; }
+@media (prefers-reduced-motion: no-preference) {
+  .menu-card-tall .card-basket-add { transition: scale .16s ease-out; }
+  .menu-card-tall .card-basket-add:active { scale: .88; }
+  .menu-card-tall .card-basket-control .rct { animation: none; }
+  .menu-card-tall .card-basket-control .rct::before {
+    transform-origin: right center;
+    animation: expand-quantity .28s cubic-bezier(.2,.8,.25,1.12) backwards;
+  }
+  .menu-card-tall .rct-btn:first-child, .menu-card-tall .rct-num {
+    animation: reveal-quantity .18s .06s ease-out backwards;
+  }
+  @keyframes expand-quantity { from { transform: scaleX(.4); } }
+  @keyframes reveal-quantity { from { opacity: 0; translate: 8px 0; } }
+}
+.menu-card-tall .card-basket-control .rct-btn { width: clamp(1.95rem, 19cqi, 2.75rem); height: 2.75rem; }
+.menu-card-tall .card-basket-control .rct-num {
+  min-width: 1.25rem;
+  padding: 0;
+  font-size: clamp(.875rem, 8.5cqi, 1rem);
+  font-weight: 700;
+}
+
+.menu-card-graphic { --lift: 0px; --card-radius: 1.4rem; }
+.menu-card-graphic::before { content: none; }
+.menu-card-graphic .menu-card-link {
+  --pizza-art-ground: var(--pizza-art-soft);
+  grid-template-columns: minmax(0, 1fr);
+  min-height: clamp(12rem, 56vw, 15rem);
+  padding: .8rem .9rem;
+  align-content: start;
+  gap: 0;
+  color: var(--pizza-art-ink);
+}
+.menu-card-graphic:has(> .menu-card-footer) { gap: 0; }
+.menu-card-graphic:has(> .menu-card-footer) .menu-card-link { border-radius: var(--card-radius) var(--card-radius) 0 0; }
+.menu-card-graphic .menu-card-copy {
+  position: static;
+  width: 69%;
+  gap: .36rem;
+  padding: 0;
+}
+.menu-card-graphic .menu-card-copy > :is(strong, p, b, small) { position: relative; z-index: 2; }
+.menu-card-graphic .menu-card-copy strong { font-size: clamp(1.25rem, 5.8vw, 1.8rem); line-height: 1.05; }
+.menu-card-graphic .menu-card-copy strong > span { white-space: normal; }
+.menu-card-graphic .menu-card-copy b { padding: 0; margin: .15rem 0 0; font-size: 1.24rem; letter-spacing: -.035em; }
+.menu-card-graphic .pizza-ingredient-caption {
+  display: block;
+  width: 62%;
+  font-size: .74rem;
+}
+.menu-card-graphic .menu-card-photo {
+  position: absolute;
+  z-index: 1;
+  right: .65rem;
+  bottom: .45rem;
+  width: min(52%, 13.25rem);
+  max-width: none;
+  filter: drop-shadow(0 .48rem .52rem rgb(48 25 6 / 25%));
+}
+.menu-card-graphic .pizza-ingredient-collage {
+  z-index: 0;
+  left: .15rem;
+  bottom: -.8rem;
+  width: min(44%, 11rem);
+  height: 52%;
+}
+.menu-card-graphic .pizza-ingredient-collage img:nth-child(1) {
+  --ingredient-left: 61%;
+  --ingredient-bottom: 32%;
+  --ingredient-width: 45%;
+}
+.menu-card-graphic .pizza-ingredient-collage img:nth-child(2) {
+  --ingredient-left: 30%;
+  --ingredient-bottom: -11%;
+  --ingredient-width: 55%;
+}
+.menu-card-graphic .pizza-ingredient-collage img:nth-child(3) {
+  --ingredient-bottom: -43%;
+  --ingredient-width: 68%;
+}
+@media (max-width: 350px) {
+  .menu-card-graphic .pizza-ingredient-collage { bottom: -1.12rem; }
+}
+.menu-card-graphic .menu-card-bag {
+  inset: auto .45rem .45rem auto;
+  background: #22231b;
+  color: #fff;
+  border-color: transparent;
+}
+.menu-card-graphic .menu-card-save {
+  top: .42rem;
+  right: .42rem;
+  --fill-slab: color-mix(in srgb, var(--pizza-art-frame) 78%, transparent);
+  --fill-on: var(--pizza-art-ink);
+  --favorite-color: #90273a;
+}
+.menu-card-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .45rem;
+  padding: .45rem .65rem .45rem .9rem;
+  border-radius: 0 0 var(--card-radius) var(--card-radius);
+  background: var(--pizza-art-frame);
+  color: var(--pizza-art-ink);
+}
+.menu-card-footer > strong {
+  font-size: 1.43rem;
+  font-weight: 820;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.04em;
+}
 
 .menu-card:has([data-menu-pending])::before,
 .checkout .basket-product:has([data-menu-pending]) {

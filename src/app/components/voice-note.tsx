@@ -94,7 +94,7 @@ export function VoiceNote({
     context.current = null;
   }
   const [phase, setPhase] = useState<Phase>("idle");
-  const [levels, setLevels] = useState<number[]>([]);
+  const [levels, setLevels] = useState<{ start: number; values: number[] }>({ start: 0, values: [] });
   const [ms, setMs] = useState(0);
   const [clip, setClip] = useState<Clip | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -112,8 +112,6 @@ export function VoiceNote({
   const prog = useRef(0);
   const praf = useRef(0);
   const scrub = useRef(false);
-  const clipRef = useRef<Clip | null>(null);
-  clipRef.current = clip;
 
   const go = (p: Phase) => {
     ph.current = p;
@@ -135,12 +133,33 @@ export function VoiceNote({
     cancelAnimationFrame(praf.current);
   }, []);
 
+  function paintProg() {
+    wave.current?.style.setProperty("--prog", prog.current.toFixed(4));
+    const c = clip;
+    if (time.current && c) {
+      const p = prog.current;
+      time.current.textContent = fmt(p > 0 && p < 1 ? p * c.ms : c.ms);
+    }
+  }
+
+  function stopPlay() {
+    cancelAnimationFrame(praf.current);
+    praf.current = 0;
+    audio.current?.pause();
+    setPlaying(false);
+  }
+
   useEffect(() => {
     if (!clip) return;
     const url = URL.createObjectURL(clip.blob);
     const player = new Audio(url);
     audio.current = player;
-    player.onended = () => { prog.current = 1; paintProg(); stopPlay(); };
+    player.onended = () => {
+      prog.current = 1;
+      wave.current?.style.setProperty("--prog", "1");
+      if (time.current) time.current.textContent = fmt(clip.ms);
+      stopPlay();
+    };
     return () => {
       player.pause();
       player.onended = null;
@@ -149,29 +168,13 @@ export function VoiceNote({
     };
   }, [clip]);
 
-  const paintProg = () => {
-    wave.current?.style.setProperty("--prog", prog.current.toFixed(4));
-    const c = clipRef.current;
-    if (time.current && c) {
-      const p = prog.current;
-      time.current.textContent = fmt(p > 0 && p < 1 ? p * c.ms : c.ms);
-    }
-  };
-
-  const stopPlay = () => {
-    cancelAnimationFrame(praf.current);
-    praf.current = 0;
-    audio.current?.pause();
-    setPlaying(false);
-  };
-
-  const close = (_how: "whisk" | "tock") => {
+  const close = () => {
     go("cancel");
     clearTimeout(later.current);
     later.current = window.setTimeout(() => {
       setClip(null);
       pullRef.current = 0;
-    setPull(0);
+      setPull(0);
       go("idle");
     }, 360);
   };
@@ -185,7 +188,7 @@ export function VoiceNote({
     if (cancel || !rec || took < MIN_MS) {
       ++request.current;
       freeInput();
-      close("whisk");
+      close();
       return;
     }
     // The final dataavailable event arrives before stop.
@@ -198,7 +201,7 @@ export function VoiceNote({
     setFailed(false);
     t0.current = 0;
     raw.current = [];
-    setLevels([]);
+    setLevels({ start: 0, values: [] });
     setMs(0);
     pullRef.current = 0;
     setPull(0);
@@ -221,7 +224,7 @@ export function VoiceNote({
         if (ticket !== request.current) return;
         clearInterval(timer.current);
         freeInput();
-        if (!chunks.length) { setFailed(true); close("tock"); return; }
+        if (!chunks.length) { setFailed(true); close(); return; }
         prog.current = 0;
         setClip({ raw: raw.current.slice(), ms: Math.min(MAX_MS, performance.now()-t0.current), blob: new Blob(chunks,{type:rec.mimeType}) });
         pullRef.current = 0;
@@ -235,7 +238,8 @@ export function VoiceNote({
         let power = 0;
         for (const sample of samples) power += ((sample - 128) / 128) ** 2;
         raw.current.push(Math.min(1, Math.sqrt(power / samples.length) * 4));
-        setLevels(raw.current.slice(-64));
+        const values = raw.current.slice(-64);
+        setLevels({ start: raw.current.length - values.length, values });
         const elapsed = performance.now() - t0.current;
         setMs(elapsed);
         if (elapsed >= MAX_MS) end(false);
@@ -248,7 +252,7 @@ export function VoiceNote({
 
   const toggle = async () => {
     const player = audio.current;
-    const c = clipRef.current;
+    const c = clip;
     if (!player || !c) return;
     if (!player.paused) { stopPlay(); return; }
     if (prog.current >= 1) { player.currentTime = 0; prog.current = 0; }
@@ -265,7 +269,7 @@ export function VoiceNote({
 
   const seek = (clientX: number) => {
     const el = wave.current;
-    const c = clipRef.current;
+    const c = clip;
     if (!el || !c) return;
     const b = el.getBoundingClientRect();
     prog.current = clamp((clientX - b.left) / b.width, 0, 1);
@@ -275,7 +279,7 @@ export function VoiceNote({
 
   const discard = () => {
     stopPlay();
-    close("whisk");
+    close();
   };
 
   /* ── the bars ─────────────────────────────────────────── */
@@ -290,11 +294,11 @@ export function VoiceNote({
   /* recording: the last n samples, right-aligned, and the rest
      of the row the resting dot a bar starts from */
   const recBars = () => {
-    const start = raw.current.length - levels.length;
+    const { start, values } = levels;
     const out = [];
     for (let j = 0; j < n; j++) {
-      const k = levels.length - n + j;
-      out.push(k >= 0 ? bar(levels[k]!, j, start + k) : bar(0, j, `e${j}`));
+      const k = values.length - n + j;
+      out.push(k >= 0 ? bar(values[k]!, j, start + k) : bar(0, j, `e${j}`));
     }
     return out;
   };
@@ -394,7 +398,7 @@ export function VoiceNote({
             <span
               ref={wave}
               className="vn-wave vn-scrub"
-              style={{ "--n": n, "--prog": prog.current } as React.CSSProperties}
+              style={{ "--n": n, "--prog": 0 } as React.CSSProperties}
               onPointerDown={(e) => {
                 try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* a scripted pointer */ }
                 scrub.current = true;

@@ -1,9 +1,6 @@
 import { notFound } from "next/navigation";
 import { menu } from "./catalog";
-import { CustomizeDish } from "./customize";
 import { DishDetail } from "./dish-detail";
-import "../../category-tiles.css";
-import "./menu.css";
 export default async function MenuPage({
   params,
 }: {

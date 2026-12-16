@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 
-def releaseVersionCode = System.getenv('YESPIZZ_ANDROID_VERSION_CODE') ?: '1'
-def releaseVersionName = System.getenv('YESPIZZ_ANDROID_VERSION_NAME') ?: '1.0'
+def releaseVersionCode = System.getenv('YESPIZZ_ANDROID_VERSION_CODE') ?: '16'
+def releaseVersionName = System.getenv('YESPIZZ_ANDROID_VERSION_NAME') ?: '1.9.6'
 if (!releaseVersionCode.isInteger() || releaseVersionCode.toInteger() < 1 || releaseVersionCode.toInteger() > 2100000000) {
     throw new GradleException('YESPIZZ_ANDROID_VERSION_CODE must be an integer between 1 and 2100000000.')
 }

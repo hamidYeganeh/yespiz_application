@@ -1,3 +1,5 @@
+import { shoppingStorage } from "@/lib/app-entry";
+
 type Sound = "select" | "confirmed" | "press" | "navigate";
 
 const volume: Record<Sound, number> = { press: .13, navigate: .14, select: .16, confirmed: .21 };
@@ -10,7 +12,7 @@ export function stopUiSound() {
 
 export function playUiSound(sound: Sound) {
   try {
-    const preferences = JSON.parse(localStorage.getItem("yespiz.profile.sounds") ?? "{}");
+    const preferences = JSON.parse(shoppingStorage().getItem("yespiz.profile.sounds") ?? "{}");
     if (preferences?.sound === false) return;
     const now = performance.now();
     if (sound !== "confirmed" && now - lastPlayed < 90) return;

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import { isLocale, type Locale } from "@/shared/i18n/locales";
 import english from "@/shared/i18n/messages/en";
@@ -23,6 +23,7 @@ function setLocale(value: Locale) {
 }
 export function DemoLocale({ children }: { children: ReactNode }) {
   const locale = useSyncExternalStore(subscribe, getLocale, (): Locale => "en");
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
   return <context.Provider value={{ locale, setLocale }}><NextIntlClientProvider locale={locale} timeZone="UTC" messages={locale === "en" ? english : german}>{children}</NextIntlClientProvider></context.Provider>;
 }
 export function useDemoLocale() { return useContext(context); }

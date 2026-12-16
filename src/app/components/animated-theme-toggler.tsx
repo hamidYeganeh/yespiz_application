@@ -3,8 +3,7 @@
 import { Icon } from "@/shared/icons/icon";
 import { useCallback, useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-
-
+import "./theme-transition.css"
 
 export type TransitionVariant =
   | "circle"
@@ -164,18 +163,7 @@ export const AnimatedThemeToggler = ({
   const isControlled = theme !== undefined
   const [internalIsDark, setInternalIsDark] = useState(false)
   const isDark = isControlled ? theme === "dark" : internalIsDark
-  const buttonRef = useRef<HTMLButtonElement>(null)
   const iconRef = useRef<HTMLSpanElement>(null)
-  const isTransitioningRef = useRef(false)
-  useEffect(() => {
-    return () => {
-      const root = document.documentElement
-      if (!isTransitioningRef.current) return
-      delete root.dataset.magicuiThemeVt
-      root.style.removeProperty("--magicui-theme-toggle-vt-duration")
-      root.style.removeProperty("--magicui-theme-vt-clip-from")
-    }
-  }, [])
 
   useEffect(() => {
     if (isControlled) return
@@ -195,14 +183,10 @@ export const AnimatedThemeToggler = ({
     return () => observer.disconnect()
   }, [isControlled])
 
-  const toggleTheme = useCallback(() => {
-    const button = buttonRef.current
-    if (
-      !button || !iconRef.current ||
-      isTransitioningRef.current ||
-      document.documentElement.dataset.magicuiThemeVt === "active"
-    )
-      return
+  const toggleTheme = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+    const root = document.documentElement
+    const button = event.currentTarget
+    if (root.dataset.magicuiThemeVt) return
 
     // innerWidth/innerHeight (not visualViewport): percentages must resolve
     // against the snapshot reference box, which includes classic scrollbars.
@@ -214,8 +198,12 @@ export const AnimatedThemeToggler = ({
     if (fromCenter) {
       x = viewportWidth / 2
       y = viewportHeight / 2
+    } else if (event.detail > 0) {
+      x = event.clientX
+      y = event.clientY
     } else {
-      const { top, left, width, height } = iconRef.current.getBoundingClientRect()
+      // Keyboard activation has no pointer coordinates.
+      const { top, left, width, height } = (iconRef.current ?? button).getBoundingClientRect()
       x = left + width / 2
       y = top + height / 2
     }
@@ -239,98 +227,81 @@ export const AnimatedThemeToggler = ({
       }
     }
 
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (duration <= 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       applyTheme()
       return
     }
 
-    // Keep the outgoing profile visible around the expanding circle, including
-    // in embedded browsers that skip native view-transition snapshots.
-    const profile = button.closest("main.profile")
-    if (profile) {
+    // Embedded browsers can skip native transitions even when the API exists.
+    // Hold the entire visible surface, including the guest menu's backdrop.
+    const profile = button.closest(".profile-drawer-backdrop, main.profile")
+    if (profile && shape === "circle") {
       const layer = document.createElement("div")
       const outgoing = profile.cloneNode(true) as HTMLElement
       const rect = profile.getBoundingClientRect()
-      layer.className = document.documentElement.classList.contains("dark") ? "dark" : "light"
+      layer.className = root.classList.contains("dark") ? "dark" : "light"
       layer.dataset.theme = layer.className
       layer.inert = true
       layer.setAttribute("aria-hidden", "true")
-      layer.style.cssText = "position:fixed;inset:0;z-index:2147483646;overflow:hidden;pointer-events:none;"
+      layer.classList.add("theme-outgoing")
       layer.style.backgroundColor = getComputedStyle(document.body).backgroundColor
+      layer.style.setProperty("--icon-button-bg", getComputedStyle(root).getPropertyValue("--icon-button-bg"))
+      outgoing.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"))
       outgoing.style.cssText += `;position:absolute;margin:0;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;`
       layer.append(outgoing)
+      // Suppress @starting-style before the copy's first layout (the close icon
+      // would otherwise morph from a hamburger again when restoring scroll).
+      root.dataset.magicuiThemeVt = "wave"
       document.body.append(layer)
-      isTransitioningRef.current = true
+      const scrollBody = profile.querySelector(".modal__body")
+      const copyBody = outgoing.querySelector(".modal__body")
+      if (scrollBody && copyBody) copyBody.scrollTop = scrollBody.scrollTop
       flushSync(applyTheme)
+      const feather = 40
       const start = performance.now()
       const frame = (now: number) => {
-        const progress = Math.min(1, (now - start) / duration)
-        const radius = maxRadius * progress * progress * (3 - 2 * progress)
-        layer.style.maskImage = `radial-gradient(circle at ${x}px ${y}px, transparent ${radius}px, black ${radius + 1}px)`
-        if (progress < 1 && button.isConnected) requestAnimationFrame(frame)
-        else { layer.remove(); isTransitioningRef.current = false }
+        const progress = Math.max(0, Math.min(1, (now - start) / duration))
+        const eased = 1 - (1 - progress) ** 3 * (1 + 2 * progress)
+        const radius = (maxRadius + feather) * eased
+        const mask = `radial-gradient(circle at ${x}px ${y}px, transparent ${radius - feather}px, black ${radius}px)`
+        layer.style.webkitMaskImage = mask
+        layer.style.maskImage = mask
+        if (progress < 1 && button.isConnected && !profile.hasAttribute("data-exiting")) requestAnimationFrame(frame)
+        else { layer.remove(); delete root.dataset.magicuiThemeVt }
       }
       requestAnimationFrame(frame)
       return
     }
+
     if (typeof document.startViewTransition !== "function") {
-      flushSync(applyTheme)
-      document.body.animate([{opacity: .55}, {opacity: 1}], {duration, easing: "ease-out"})
+      applyTheme()
       return
     }
 
-    const clipPath = getThemeTransitionClipPaths(
-      shape,
-      x,
-      y,
-      maxRadius,
-      viewportWidth,
-      viewportHeight
-    )
-
-    const root = document.documentElement
-    root.dataset.magicuiThemeVt = "active"
-    root.style.setProperty(
-      "--magicui-theme-toggle-vt-duration",
-      `${duration}ms`
-    )
-    // Pin the collapsed clip-path via CSS so Firefox does not paint the new
-    // theme unclipped between snapshot and the ready.then() JS animation.
-    root.style.setProperty("--magicui-theme-vt-clip-from", clipPath[0])
-    root.style.setProperty("--theme-reveal-end", clipPath[1])
+    root.dataset.magicuiThemeVt = "clip"
+    root.style.setProperty("--magicui-theme-toggle-vt-duration", `${duration}ms`)
+    const [from, to] = getThemeTransitionClipPaths(shape, x, y, maxRadius, viewportWidth, viewportHeight)
+    root.style.setProperty("--magicui-theme-vt-clip-from", from)
+    root.style.setProperty("--theme-reveal-end", to)
     const cleanup = () => {
-      isTransitioningRef.current = false
       delete root.dataset.magicuiThemeVt
       root.style.removeProperty("--magicui-theme-toggle-vt-duration")
       root.style.removeProperty("--magicui-theme-vt-clip-from")
       root.style.removeProperty("--theme-reveal-end")
     }
 
-    isTransitioningRef.current = true
     const transition = document.startViewTransition(() => {
       flushSync(applyTheme)
     })
-    transition.ready.catch(() => {})
-    if (typeof transition?.finished?.finally === "function") {
-      transition.finished.finally(cleanup).catch(() => {})
-    } else {
-      cleanup()
-    }
+    // A skipped transition still runs its update, including on navigation.
+    void transition.ready.catch(() => {})
+    void transition.finished.then(cleanup, cleanup)
 
-  }, [
-    shape,
-    fromCenter,
-    duration,
-
-    isControlled,
-    onThemeChange,
-
-  ])
+  }, [shape, fromCenter, duration, isControlled, onThemeChange])
 
   return (
     <button
       type="button"
-      ref={buttonRef}
       onClick={toggleTheme}
       className={className}
       {...props}

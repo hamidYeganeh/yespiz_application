@@ -5,10 +5,11 @@ import { CopyConfirm } from "../../../components/ui/copy-confirm";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
+import Image from "next/image";
 import type { Ticket } from "./tickets";
 
-function ticketPayload(ticket: Ticket) {
-  return ticket.code || new URL(ticket.href, window.location.origin).href;
+function ticketPayload(code: string, href: string) {
+  return code || new URL(href, window.location.origin).href;
 }
 
 export function TicketCode({ticket, children}: {ticket:Ticket; children:React.ReactNode}) {
@@ -16,17 +17,15 @@ export function TicketCode({ticket, children}: {ticket:Ticket; children:React.Re
   const [qr, setQr] = useState("");
   const [failed, setFailed] = useState(false);
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const { code, href } = ticket;
 
   useEffect(() => {
     let current = true;
-    setQr("");
-    setFailed(false);
-    setCopyStatus("idle");
-    QRCode.toDataURL(ticketPayload(ticket), {width:320, margin:4, errorCorrectionLevel:"M"})
+    QRCode.toDataURL(ticketPayload(code, href), {width:320, margin:4, errorCorrectionLevel:"M"})
       .then(src => { if (current) setQr(src); })
       .catch(() => { if (current) setFailed(true); });
     return () => { current = false; };
-  }, [ticket]);
+  }, [code, href]);
 
   useEffect(() => {
     if (copyStatus !== "copied") return;
@@ -37,14 +36,14 @@ export function TicketCode({ticket, children}: {ticket:Ticket; children:React.Re
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(ticketPayload(ticket));
+      await navigator.clipboard.writeText(ticketPayload(code, href));
       setCopyStatus("copied");
     } catch {
       setCopyStatus("failed");
     }
   }
   return <><Card className="ticket-paper">{children}
-    <div className="ticket-tear"><div className="ticket-qr">{qr && <img src={qr} width="144" height="144" alt={t("qr",{title:ticket.title})}/>}</div>
+    <div className="ticket-tear"><div className="ticket-qr">{qr && <Image src={qr} width={144} height={144} alt={t("qr",{title:ticket.title})}/>}</div>
       {failed && <p role="status">{t("error")}</p>}
       {ticket.code && <div><small>{t("code")}</small><strong>{ticket.code}</strong></div>}
     </div>
@@ -53,6 +52,6 @@ export function TicketCode({ticket, children}: {ticket:Ticket; children:React.Re
       <CopyConfirm copied={copyStatus === "copied"} label={label}/>
       <span className="sr-only" aria-live="polite">{label}</span>
     </Button>
-    {copyStatus === "failed" && <p role="status">{t("copyFailed")} <code>{ticketPayload(ticket)}</code></p>}
+    {copyStatus === "failed" && <p role="status">{t("copyFailed")} <code>{ticketPayload(code, href)}</code></p>}
   </footer></>;
 }

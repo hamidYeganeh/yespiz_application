@@ -1,0 +1,52 @@
+.product-admin {
+  max-width: 48rem;
+  margin: auto;
+  padding: max(1.6rem, env(safe-area-inset-top)) 1rem 5rem;
+  color: var(--foreground);
+  font-size: .9rem;
+}
+.product-admin header, .admin-tools, .admin-actions, .price-status, .product-editor form {
+  display:flex;
+  align-items:center;
+  gap:.6rem;
+}
+.product-admin header, .price-status { justify-content:space-between; }
+.product-admin header small { font-size:.72rem; letter-spacing:.14em; color:var(--accent); font-weight:800; }
+.product-admin h1 { font-size:2rem; font-weight:900; letter-spacing:-.05em; }
+.product-admin header a, .admin-actions button, .admin-tools label, .product-admin select, .product-editor select {
+  display:flex; align-items:center; justify-content:center; gap:.4rem;
+  min-height:2.8rem; border-radius:2rem; padding:.6rem 1rem;
+  font-size:.82rem; font-weight:600; background:var(--surface-secondary);
+}
+.product-admin header a { background:var(--accent); color:var(--accent-foreground); }
+.product-admin p, .product-editor p, .admin-row small, .product-admin h2 small { color:var(--muted); }
+.admin-tools { margin-top:1.4rem; flex-wrap:wrap; }
+.admin-tools label { flex:2 1 16rem; }
+.admin-tools select { flex:1 1 13rem; }
+.admin-tools input { flex:1; min-width:0; outline:none; }
+.admin-tools label:focus-within { outline:2px solid var(--accent); }
+.admin-actions { margin:.6rem 0; }
+.admin-actions button { flex:1; padding-inline:.5rem; }
+.admin-hint { font-size:.76rem; margin-block:1rem; }
+.product-admin h2, .product-editor h3 { font-weight:800; font-size:1.06rem; margin-block:1.4rem .65rem; }
+.product-admin h2 small { margin-left:.25rem; font-size:.78rem; }
+.product-admin section > div { background:var(--surface-secondary); border-radius:1.5rem; padding-inline:.85rem; }
+.admin-row { width:100%; display:grid; grid-template-columns:3rem minmax(0,1fr) auto 1rem; gap:.65rem; align-items:center; padding:1rem 0; text-align:left; }
+.admin-row + .admin-row { border-top:1px solid var(--border); }
+.admin-row > img { width:3rem; height:3rem; object-fit:contain; }
+.admin-photo { display:grid; justify-items:center; gap:.5rem; margin:.75rem 0; }
+.admin-photo img { width:100%; height:clamp(7rem,20dvh,12rem); object-fit:contain; }
+.admin-photo small { display:flex; gap:.4rem; align-items:center; overflow-wrap:anywhere; }
+.admin-row strong, .admin-row small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.admin-row small { margin-top:.15rem; }
+.admin-row b { font-variant-numeric:tabular-nums; }
+.admin-row b[data-edited=true], .price-status button { color:var(--accent); }
+.light :is(.admin-row b[data-edited=true], .price-status button, .product-admin header small) { color:#526700; }
+.product-editor form { margin-top:1rem; align-items:flex-end; }
+.product-editor label { flex:1; min-width:0; font-size:.78rem; }
+.product-editor input { width:100%; margin-top:.3rem; }
+.product-editor form button, .product-editor input { height:3rem; border-radius:1.5rem; }
+.product-editor textarea, .product-editor select { width:100%; background:var(--surface-secondary); }
+.product-editor textarea { padding:1rem; border-radius:1rem; line-height:1.55; margin-block:.6rem; font-size:.82rem; resize:vertical; }
+.price-status { min-height:2rem; font-size:.84rem; }
+.price-status button { margin-left:auto; min-height:2.5rem; }

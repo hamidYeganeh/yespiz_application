@@ -1,0 +1,48 @@
+.profile-page-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--surface-foreground);
+}
+
+.profile-page-header > .profile-page-back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--surface-secondary);
+}
+
+.profile-page-heading { min-width: 0; }
+.profile-breadcrumb ol,
+.profile-breadcrumb li,
+.profile-breadcrumb a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.profile-breadcrumb ol {
+  flex-wrap: wrap;
+  row-gap: 0;
+  font-size: .78rem;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--surface-foreground) 72%, var(--surface));
+}
+
+.profile-breadcrumb a {
+  min-height: 28px;
+  border-radius: 6px;
+}
+
+.profile-breadcrumb a:is(:hover, :focus-visible) { color: var(--surface-foreground); }
+.profile-page-heading h1 {
+  color: var(--surface-foreground);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}

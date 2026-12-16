@@ -1,45 +1,51 @@
 "use client";
 
-import { ActiveOrders } from "./orders/active-banners";
-import { HomeAddresses } from "./home-addresses";
-import { FeedNavigation } from "./feed-navigation";
-import { Button, SearchField } from "@heroui/react";
-import { Icon } from "@/shared/icons/icon";
-import Image from "next/image";
-import { ButtonLink } from "./components/button-link";
-import Link from "next/link";
+import { CatalogCategories, CatalogControls, CatalogSearch } from "./catalog-controls";
+import { ForwardIcon } from "@/shared/icons/back-icon";
+import { FeedMenuLink } from "./feed-navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { menu } from "./menu/[id]/catalog";
+import { ShieldCheck, X } from "lucide-react";
+import Link from "next/link";
+import { useProfileValue } from "./profile/profile-data";
+import { useGuest } from "./components/guest-session";
+import { useCatalog } from "@/shared/use-catalog";
+import { MenuCard } from "./menu/menu-card";
+import { HomeFeatured } from "./home-featured";
 
-import { LiveMenuCard, MenuCard } from "./menu/menu-card";
-import { useLiveCatalogState } from "./menu/live-catalog";
-import { PromoDeck } from "./promo-card";
-import { ProgressiveBlur } from "./menu/[id]/progressive-blur";
-import "./home.css";
+const picks = ["salamiPizza", "margherita", "piccante", "caprese", "diavolo", "bufalina"];
+
+function PasswordReminder() {
+  const german = useLocale().startsWith("de");
+  const guest = useGuest();
+  const [visible, dismiss] = useProfileValue("password-reminder", false);
+  if (guest || !visible) return null;
+  return <aside className="password-notice" role="status">
+    <ShieldCheck size={22} />
+    <Link href="/profile/security/">
+      {german ? "Mehr Sicherheit für dein Konto" : "Add extra security to your account"}
+      <strong>{german ? "Passwort festlegen" : "Set a password"}</strong>
+    </Link>
+    <button type="button" aria-label={german ? "Später" : "Not now"} onClick={() => dismiss(false)}><X size={17} /></button>
+  </aside>;
+}
 
 export function HomeFeed() {
+  const { menu } = useCatalog();
+  const popular = picks.flatMap(key => menu.filter(item => item.key === key));
   const t = useTranslations("Application.home");
-  const dish = useTranslations("Application.menu");
-  const { items } = useLiveCatalogState(true);
-  const recommended = [...menu].sort((a, b) => b.rating - a.rating).slice(0, 4);
-  return <main className="home-feed">
-    <header><h1><Image src="/auth/wordmark.png" alt="Yespiz" width={90} height={30} /></h1><HomeAddresses/>
-      <div className="flex items-center gap-2"><ButtonLink className="home-bell" href="/notifications" aria-label={t("notifications")}><Icon name="bell-1" /></ButtonLink></div></header>
-    <div className="home-search">
-      <div inert><SearchField aria-label={t("search")} variant="secondary" isReadOnly>
-        <SearchField.Group><SearchField.SearchIcon /><SearchField.Input placeholder={t("search")} /></SearchField.Group>
-      </SearchField></div>
-      <Link className="home-search-open" href="/menu?search=true" aria-label={t("search")} transitionTypes={["slide"]} />
+  return <>
+    <CatalogControls>
+      <CatalogSearch />
+      <CatalogCategories />
+    </CatalogControls>
+    <div className="catalog-results">
+      <PasswordReminder />
+      <HomeFeatured />
+      <section className="home-popular" aria-labelledby="popular-picks">
+        <header><h2 id="popular-picks">{t("popularPicks")}</h2><FeedMenuLink href="/menu/">{t("seeMenu")} <ForwardIcon size={20} /></FeedMenuLink></header>
+        <div className="home-deals">{popular.map(item => <MenuCard graphic hideSave quickAdd revealPhoto key={item.id} item={item} />)}</div>
+      </section>
     </div>
-    <ActiveOrders/>
-    
-    <PromoDeck />
-    <section><header><h2>{dish("menuTitle")}</h2><ButtonLink href="/menu">{dish("seeAll")}</ButtonLink></header>
-      {<div className="home-deals">{menu.map(item => <MenuCard hideSave vertical key={item.id} item={item}/>)}</div>}</section>
-    {recommended.length > 0 && <section><header><h2>{dish("recommend")}</h2><ButtonLink href="/menu?recommended=true">{dish("seeAll")}</ButtonLink></header>
-      <div className="home-recommend">{recommended.map(item => <MenuCard hideSave key={item.id} item={item}/>)}</div></section>}
-    <div className="home-nav-backdrop"><ProgressiveBlur direction="bottom" /></div>
-    <FeedNavigation current="home" />
-  </main>;
+  </>;
 }
 

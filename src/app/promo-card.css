@@ -32,7 +32,7 @@
 .promo-copy li .chip { color:inherit; background:transparent; border:1px solid currentColor }
 .promo-copy b { font-size:7cqw; line-height:1; font-weight:850; }
 .promo-pizza { position:absolute; width:76%; max-width:none; right:-24%; bottom:-19%; z-index:-1; pointer-events:none; }
-.promo-order { position:absolute; bottom:5%; left:6%; padding:.85em 1.4em; display:flex; align-items:center; gap:.7em; border-radius:3rem; font-weight:650; font-size:clamp(.83rem,3.6cqw,1.05rem); }
+.promo-order { position:absolute; bottom:5%; left:6%; padding:.85em 1.4em; display:flex; align-items:center; gap:.7em; border-radius:3rem; }
 .promo-deck .swiper-pagination { position:static; margin-top:.55rem; --swiper-pagination-color:var(--foreground); --swiper-pagination-bullet-inactive-color:var(--muted); }
 @media (prefers-reduced-motion: reduce) { .promo-deck .swiper-slide { transition-duration:0s !important; } }
 

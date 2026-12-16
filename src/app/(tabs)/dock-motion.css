@@ -1,0 +1,135 @@
+.feed-dock {
+  --dock-fold-direction: -1;
+  --dock-fold-origin: left center;
+  --dock-fold-distance: calc((100cqi - var(--dock-pill-width) - var(--dock-button-size)) / 2 - var(--dock-edge-gap));
+  --dock-cell-width: calc((var(--dock-pill-width) - 2 * var(--dock-pill-padding)) / 2);
+}
+
+.feed-dock:dir(rtl) {
+  --dock-fold-direction: 1;
+  --dock-fold-origin: right center;
+}
+
+/* The modal animates its own controls. Keep the original dock's ::before
+   over the catalog so its gradient and blur survive the handoff. */
+.catalog-layer > .feed-dock[data-covered] > * { visibility: hidden; }
+
+.feed-dock[data-menu-motion] .home-nav { pointer-events: none; }
+.feed-dock[data-menu-motion="fold"] .home-nav,
+.feed-dock[data-menu-motion="fold"] .dock-basket { opacity: 0; }
+
+.dock-toggle-icon path {
+  transform-origin: 10px 10px;
+}
+
+.dock-profile[aria-expanded="true"] .dock-toggle-top { transform: rotate(45deg) translateY(7px); }
+.dock-profile[aria-expanded="true"] .dock-toggle-middle { opacity: 0; }
+.dock-profile[aria-expanded="true"] .dock-toggle-bottom { transform: rotate(-45deg) translateY(-7px); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .feed-dock[data-menu-motion] .home-nav { opacity: 1; }
+
+  .feed-dock[data-menu-motion] .dock-toggle-icon path {
+    transition: transform 240ms cubic-bezier(.2, .75, .25, 1), opacity 160ms ease;
+
+    @starting-style { transform: none; opacity: 1; }
+  }
+
+  .feed-dock[data-menu-motion] .home-nav::before,
+  .feed-dock[data-menu-motion] .home-nav::after { transform-origin: var(--dock-fold-origin); }
+
+  .feed-dock[data-menu-motion] .home-nav::after {
+    content: "";
+    position: absolute;
+    z-index: -2;
+    pointer-events: none;
+    inset-inline-end: calc(100% - 6px);
+    top: 50%;
+    width: calc(var(--dock-fold-distance) + 1px);
+    height: 38px;
+    background: var(--dock-liquid);
+    clip-path: polygon(
+      0 0, 8% 17%, 20% 27%, 34% 32%, 50% 34%, 66% 32%, 80% 27%, 92% 17%, 100% 0,
+      100% 100%, 92% 83%, 80% 73%, 66% 68%, 50% 66%, 34% 68%, 20% 73%, 8% 83%, 0 100%
+    );
+    opacity: 0;
+  }
+
+  .feed-dock[data-menu-motion] .home-nav a {
+    --dock-item-travel: calc(var(--dock-fold-distance) + var(--dock-pill-padding) + (var(--dock-item-index, 0) + .5) * var(--dock-cell-width));
+  }
+  .feed-dock[data-menu-motion] .home-nav a:nth-of-type(2) { --dock-item-index: 1; }
+
+  .feed-dock[data-menu-motion="fold"] .home-nav::before { animation: dock-fold 420ms cubic-bezier(.4, 0, .2, 1) both; }
+  .feed-dock[data-menu-motion="fold"] .home-nav::after { animation: dock-liquid-in 420ms linear both; }
+  .feed-dock[data-menu-motion="fold"] .home-nav a { animation: dock-item-fold 420ms cubic-bezier(.4, 0, .2, 1) both; }
+  .feed-dock[data-menu-motion="fold"] .dock-profile { animation: dock-menu-absorb 420ms ease-in-out both; }
+  .feed-dock[data-menu-motion="fold"] .dock-basket { animation: dock-basket-out 200ms ease-out both; }
+
+  .feed-dock[data-menu-motion="unfold"] .home-nav::before { animation: dock-unfold var(--dock-return-duration, 360ms) cubic-bezier(.2, .75, .25, 1) both; }
+  .feed-dock[data-menu-motion="unfold"] .home-nav::after { animation: dock-liquid-out var(--dock-return-duration, 360ms) linear both; }
+  .feed-dock[data-menu-motion="unfold"] .home-nav a { animation: dock-item-unfold var(--dock-return-duration, 360ms) cubic-bezier(.2, .75, .25, 1) both; }
+  .feed-dock[data-menu-motion="unfold"] .dock-profile { animation: dock-menu-release var(--dock-return-duration, 360ms) ease-out both; }
+  .feed-dock[data-menu-motion="unfold"] .dock-basket { animation: dock-basket-in 270ms 60ms ease-out both; }
+}
+
+@keyframes dock-fold {
+  0% { transform: none; opacity: 1; }
+  25%, 72% { background-color: var(--dock-liquid); border-color: transparent; }
+  70% { opacity: 1; }
+  100% { transform: translateX(calc(var(--dock-fold-distance) * var(--dock-fold-direction))) scale(.08, .74); opacity: 0; }
+}
+
+@keyframes dock-unfold {
+  0% { transform: translateX(calc(var(--dock-fold-distance) * var(--dock-fold-direction))) scale(.08, .74); opacity: 0; }
+  12%, 42% { background-color: var(--dock-liquid); border-color: transparent; }
+  35% { opacity: .95; }
+  100% { transform: none; opacity: 1; }
+}
+
+@keyframes dock-item-fold {
+  0% { transform: none; opacity: 1; }
+  50% { opacity: .85; }
+  100% { transform: translateX(calc(var(--dock-item-travel) * var(--dock-fold-direction))) scale(.45); opacity: 0; }
+}
+
+@keyframes dock-item-unfold {
+  0% { transform: translateX(calc(var(--dock-item-travel) * var(--dock-fold-direction))) scale(.45); opacity: 0; }
+  40% { opacity: .65; }
+  100% { transform: none; opacity: 1; }
+}
+
+@keyframes dock-liquid-in {
+  0%, 12% { opacity: 0; transform: translateY(-50%) scale(1.05, .72); }
+  25% { opacity: 1; transform: translateY(-50%) scale(.94, 1); }
+  49% { opacity: 1; transform: translateY(-50%) scale(.56, .8); }
+  75%, 100% { opacity: 0; transform: translateY(-50%) scale(.24, .45); }
+}
+
+@keyframes dock-liquid-out {
+  0% { opacity: 0; transform: translateY(-50%) scale(.24, .45); }
+  18% { opacity: 1; transform: translateY(-50%) scale(.76, .9); }
+  36% { opacity: 1; transform: translateY(-50%) scale(1.04, .84); }
+  55%, 100% { opacity: 0; transform: translateY(-50%) scale(1.08, .6); }
+}
+
+@keyframes dock-menu-absorb {
+  25%, 72% { background-color: var(--dock-liquid); border-color: transparent; }
+  62% { scale: 1.105 .94; }
+}
+
+@keyframes dock-menu-release {
+  12%, 38% { background-color: var(--dock-liquid); border-color: transparent; }
+  18% { scale: 1.075 .95; }
+}
+
+@keyframes dock-basket-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(.9); }
+}
+
+@keyframes dock-basket-in {
+  from { opacity: 0; transform: scale(.9); }
+  to { opacity: 1; transform: none; }
+}
+

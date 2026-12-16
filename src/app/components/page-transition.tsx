@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { usePathname } from 'next/navigation';
+import { Capacitor } from '@capacitor/core';
 import type { TargetAndTransition } from 'motion/react';
 import { AnimateView } from 'motion/react-animate-view';
 
@@ -367,7 +368,25 @@ type PageTransitionProps = React.ComponentProps<'div'> & {
   pageKey?: React.Key;
 };
 
-function PageTransition({
+const subscribePlatform = () => () => {};
+const android = () => Capacitor.getPlatform() === "android";
+const server = () => false;
+
+function PageTransition(props: PageTransitionProps) {
+  const pathname = usePathname();
+  // Hydrate exported pages with their original markup. Keep the chosen wrapper
+  // for its lifetime so that detecting Android never remounts a live form.
+  const native = React.useSyncExternalStore(subscribePlatform, android, server);
+  const [useNativeTransition] = React.useState(native);
+  if (useNativeTransition) {
+    // Full-screen view snapshots hide the live title animation on slower WebViews.
+    const { pageKey, effect, ...rest } = props;
+    return <div key={pageKey ?? pathname} data-slot="page-transition" data-native-page={effect ?? "fade"} {...rest} />;
+  }
+  return <SnapshotTransition {...props} />;
+}
+
+function SnapshotTransition({
   effect = 'fade',
   pageKey,
   ref,

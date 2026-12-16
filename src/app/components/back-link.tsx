@@ -15,7 +15,7 @@ export function previousAppPath() {
   const previous = navigation.entries()[navigation.currentEntry.index - 1]?.url;
   if (!previous) return null;
   const url = new URL(previous);
-  return url.origin === location.origin ? url.pathname : null;
+  return url.origin === location.origin ? url.pathname.replace(/\/$/, "") || "/" : null;
 }
 
 export function BackLink({ href, parents = [], ...props }: Omit<ComponentProps<typeof Link>, "href"> & {
