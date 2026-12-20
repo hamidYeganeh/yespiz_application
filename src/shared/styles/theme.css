@@ -1,20 +1,17 @@
-/* Keep the basket, its moving edge and the Add confirmation on the same charcoal surface. */
-:root {
-  --basket-bg: #202123;
-  --basket-ink: #fafafa;
-  --basket-card: #303134;
-  --basket-muted: #c0c1c5;
-  --basket-divider: #48494c;
-  --basket-danger: #ff8999;
-  --basket-focus: var(--accent);
-}
-
+/* The basket, its moving edge and the Add confirmation share one palette per theme. */
 :root,
 .light,
 .default,
 [data-theme="light"],
 [data-theme="default"] {
   color-scheme: light;
+  --basket-bg: var(--surface-secondary);
+  --basket-ink: var(--foreground);
+  --basket-card: var(--surface);
+  --basket-muted: var(--muted);
+  --basket-divider: var(--border);
+  --basket-danger: var(--danger);
+  --basket-focus: var(--focus);
   --edge-fade: 255 255 255;
   --wordmark-filter: brightness(0);
   --accent-soft-foreground: var(--focus);
@@ -57,6 +54,13 @@
 .dark,
 [data-theme="dark"] {
   color-scheme: dark;
+  --basket-bg: #202123;
+  --basket-ink: #fafafa;
+  --basket-card: #303134;
+  --basket-muted: #c0c1c5;
+  --basket-divider: #48494c;
+  --basket-danger: #ff8999;
+  --basket-focus: var(--accent);
   --edge-fade: 0 0 0;
   --wordmark-filter: none;
   --accent-soft-foreground: color-mix(in oklab, var(--accent) 80%, var(--foreground) 30%);

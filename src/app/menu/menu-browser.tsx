@@ -11,13 +11,15 @@ import { CatalogCategories, CatalogControls, CatalogSearch, SearchMotionIcon, ca
 import { LiveMenuCard, MenuCard } from "./menu-card";
 import { SearchSuggestions, SearchAlternatives } from "./search-suggestions";
 import { useLocale, useTranslations } from "next-intl";
-import { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCatalog } from "@/shared/use-catalog";
 import { Drinks } from "./drinks";
 import { defaults, groups, toggle } from "./menu-filters";
 import { menuViews, type Screen, type Taste } from "./menu-session";
 import { useLiveCatalogState } from "./live-catalog";
 import { useProfileValue } from "../profile/profile-data";
+
+const CatalogCard = memo(MenuCard);
 
 function normalizeSearch(value: string, locale: string) {
   return value.toLocaleLowerCase(locale).normalize("NFD").replace(/\p{Diacritic}/gu, "");
@@ -36,6 +38,11 @@ function searchWords(term: string, locale: string) {
   const words = normalizeSearch(term, locale).replace(/[.!?,-]/g, " ").split(/\s+/).filter(Boolean);
   const keywords = words.filter(word => !filler.has(word));
   return (keywords.length ? keywords : words).map(word => searchAliases.get(word) ?? word);
+}
+
+function searchText(values: (string | undefined)[], locale: string) {
+  const raw = normalizeSearch(values.filter(Boolean).join(" "), locale);
+  return raw + " " + searchWords(raw, locale).join(" ");
 }
 
 export function MenuBrowser({ sessionKey, openSearch, recommended, initialQuery, promo, category, initialTaste }: { sessionKey: string; openSearch: boolean; recommended: boolean; initialQuery: string; promo: boolean; category: string; initialTaste: Taste }) {
@@ -68,7 +75,7 @@ export function MenuBrowser({ sessionKey, openSearch, recommended, initialQuery,
 
   function show(next: Screen) {
     startTransition(() => setScreen(next));
-    window.scrollTo(0, 0);
+    restoreCatalogScroll(0);
   }
   function search(value: string) {
     const term = value.trim();
@@ -86,10 +93,24 @@ export function MenuBrowser({ sessionKey, openSearch, recommended, initialQuery,
   function viewAll() { clearFilters(); search(""); }
   const term = screen === "search" ? typed.trim() : query;
   const queryWords = searchWords(term, locale);
+  const searching = queryWords.length > 0;
+  const index = useMemo(() => {
+    if (!searching) return null;
+    return new Map(menu.map(item => {
+      const name = dish(item.key);
+      const text = searchText([
+        name, dish(`${item.key}Short`), t("pizza"), t("italian"), t(item.category), item.category,
+        ...item.ingredients.map(ingredient => dish(ingredient)),
+        item.vegetarian ? `${t("vegetarian")} vegetarian` : undefined,
+        item.spicy ? `${t("spicy")} spicy` : undefined,
+      ], locale);
+      return [item.id, { text, name: searchWords(name, locale) }];
+    }));
+  }, [searching, menu, locale, dish, t]);
   function matchesSearch(values: (string | undefined)[]) {
-    const raw = normalizeSearch(values.filter(Boolean).join(" "), locale);
-    const terms = raw + " " + searchWords(raw, locale).join(" ");
-    return queryWords.every(word => terms.includes(word));
+    if (!searching) return true;
+    const text = searchText(values, locale);
+    return queryWords.every(word => text.includes(word));
   }
   const filtered = Boolean(taste || filters.promo || filters.cuisines.length);
   const advanced = filters.cuisines.length > 0 || filters.sort !== defaults.sort;
@@ -107,17 +128,15 @@ export function MenuBrowser({ sessionKey, openSearch, recommended, initialQuery,
     && (taste !== "vegetarian" || item.vegetarian)
     && (taste !== "spicy" || item.spicy)
     && (!filters.cuisines.length || filters.cuisines.includes(item.category)));
-  const entries = eligible.filter(item => matchesSearch([
-    dish(item.key), dish(`${item.key}Short`), t("pizza"), t("italian"), t(item.category), item.category,
-    ...item.ingredients.map(ingredient => dish(ingredient)),
-    item.vegetarian ? `${t("vegetarian")} vegetarian` : undefined,
-    item.spicy ? `${t("spicy")} spicy` : undefined,
-  ])).sort((a, b) => {
+  const entries = eligible.filter(item => {
+    const entry = index?.get(item.id);
+    return !entry || queryWords.every(word => entry.text.includes(word));
+  }).sort((a, b) => {
     if (filters.sort === "popularity") return b.ratings - a.ratings;
     if (filters.sort === "rating" || recommended) return b.rating - a.rating;
-    if (term) {
+    if (index) {
       const score = (item: (typeof menu)[number]) => {
-        const name = searchWords(dish(item.key), locale);
+        const name = index.get(item.id)!.name;
         return queryWords.filter(word => name.includes(word)).length;
       };
       return score(b) - score(a);
@@ -125,7 +144,7 @@ export function MenuBrowser({ sessionKey, openSearch, recommended, initialQuery,
     return 0;
   });
   const liveItems = (live ?? []).filter(item => {
-    if (!filters.cuisines.every(value => item.category === value)) return false;
+    if (filters.cuisines.length && !filters.cuisines.includes(item.category ?? "")) return false;
     const presentation = menu.find(entry => entry.id === item.id);
     return matchesSearch([item.name, item.category, presentation && dish(presentation.key), ...item.ingredients]);
   }).sort((first, second) => Number(second.available) - Number(first.available) ||
@@ -146,11 +165,16 @@ export function MenuBrowser({ sessionKey, openSearch, recommended, initialQuery,
             else { setQuery(""); setTyped(""); show("list"); }
           }}><BackIcon /></Button>
         {screen === "search" ?
-          <SearchField autoFocus className="browse-field" variant="secondary" aria-label={t("search")} value={typed} onChange={setTyped} onSubmit={value => { if (value.trim()) search(value); }}>
+          <SearchField autoFocus className="browse-field" variant="secondary" aria-label={t("search")} value={typed}
+            onChange={value => {
+              setTyped(value);
+              if (window.scrollY > 0) restoreCatalogScroll(0);
+            }}
+            onSubmit={value => { if (value.trim()) search(value); }}>
             <SearchField.Group><SearchMotionIcon /><SearchField.Input placeholder={t("search")} /><SearchField.ClearButton /></SearchField.Group>
           </SearchField> :
           <Button variant="ghost" className="browse-term menu-search-trigger" onPress={() => { setTyped(query); show("search"); }}>
-            <SearchMotionIcon />{query || t("search")}
+            <SearchMotionIcon /><span>{query || t("search")}</span>
           </Button>}
         {(screen === "results" || (screen === "search" && term)) &&
           <Button isIconOnly className="browse-back" aria-label={t("filter")} aria-haspopup="dialog" aria-pressed={advanced} onPress={editFilters}><Icon name="slider-dot-two-horizontal" /></Button>}
@@ -199,7 +223,7 @@ export function MenuBrowser({ sessionKey, openSearch, recommended, initialQuery,
             {!term && <p className="sample-note">{german ? "Demopreise" : "Demo prices"}</p>}
             <div className="browse-list">
               {term && count > 0 && <p className="browse-result-count" role="status">{t("resultCount", { count })}</p>}
-              {entries.map((item, index) => <MenuCard key={item.id} item={item} eager={index < 2} vertical quickAdd />)}
+              {entries.map((item, index) => <CatalogCard key={item.id} item={item} eager={index < 2} vertical quickAdd />)}
               {liveItems.map(item => <LiveMenuCard key={`live-${item.id}`} item={item} vertical availability={item.available ? undefined : soldOut} />)}
               {drinkResults.length > 0 && <Drinks entries={drinkResults} />}
               {!failed && !count && <SearchAlternatives term={term}

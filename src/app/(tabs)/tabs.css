@@ -9,11 +9,12 @@ html:has(.main-tabs) { scrollbar-gutter: stable; }
 
 /* The two pages stay next to each other, including at rest and on reversal. */
 .catalog-track {
+  --tab-travel-time: 420ms;
   display: flex;
   align-items: flex-start;
   margin-inline: calc(-1 * var(--page-gutter));
   transform: translate3d(0, 0, 0);
-  transition: transform 420ms cubic-bezier(.36, 0, .34, 1);
+  transition: transform var(--tab-travel-time) cubic-bezier(.36, 0, .34, 1);
 }
 
 .catalog-track[data-tab="menu"] { transform: translate3d(-100%, 0, 0); }
@@ -32,15 +33,22 @@ html:has(.main-tabs) { scrollbar-gutter: stable; }
   pointer-events: none;
 }
 
+/* Retain scroll and form state, but stop painting the outgoing feed once
+   the slide finishes. Removing inert on reversal makes it visible at once. */
+html[data-android] .catalog-track > .main-tab-content[inert] {
+  visibility: hidden;
+  transition: visibility 0s var(--tab-travel-time);
+}
+
 .catalog-track .home-feature,
 .catalog-list .filter-badges,
 .catalog-list .filter-badges:empty + .browse-list { margin-top: 0; }
 
-.catalog-track:has(.browse-header) { transition: none; }
+.catalog-track:has(.browse-header) { --tab-travel-time: 0s; transition: none; }
 .main-tab-content[inert] .browse-menu { visibility: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
-  .catalog-track { transition: none; }
+  .catalog-track { --tab-travel-time: 0s; transition: none; }
 }
 
 /* Search has its own header and hides the catalog dock. */
@@ -55,6 +63,7 @@ html:has(.main-tabs) { scrollbar-gutter: stable; }
     transition: none;
   }
   & .main-tab-content { padding: 0; }
+  & .main-tab-content[inert] { visibility: hidden; }
 }
 
 .catalog-layer:has(.main-tab-content[data-active] .browse-menu[data-search]) > .feed-dock {

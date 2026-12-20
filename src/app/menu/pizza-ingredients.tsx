@@ -29,9 +29,10 @@ export function pizzaTone(ingredients: readonly string[]) {
   return ingredients.some(key => ["calabrian","neapolitan","pepperoni"].includes(key)) ? "pepperoni" : "basil";
 }
 
-export function PizzaAtmosphere({ image }: { image: string }) {
+export function PizzaAtmosphere({ image, eager = false }: { image: string; eager?: boolean }) {
   return <span className="pizza-atmosphere" aria-hidden="true">
-    <Image src={image} alt="" width={800} height={800} sizes="(max-width: 544px) 100vw, 544px" />
+    <Image src={image} alt="" width={800} height={800} sizes="(max-width: 544px) 100vw, 544px"
+      loading={eager ? "eager" : "lazy"} />
   </span>;
 }
 

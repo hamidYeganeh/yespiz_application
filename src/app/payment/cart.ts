@@ -1,19 +1,23 @@
 import { shoppingStorage } from "@/lib/app-entry";
 import { maxBasketLines, maxLineQuantity } from "../../lib/basket-limits";
 import { menu, drinks } from "@/shared/base-menu";
+import { changeKey, type Changes } from "@/shared/recipe-rules";
 
 export type Basket = Record<string, number>;
 export type BasketAddError = "quantity" | "lines" | "unavailable";
 export const basketErrorKey = { quantity: "basketQuantityLimit", lines: "basketLineLimit", unavailable: "basketUnavailable" } as const;
-export type ConfiguredLine = { key: string; id: string; name: string; quantity: number; unitPrice: number; extraCents?: number; size?: string; toppings: string[]; removed: string[] };
+export type ConfiguredLine = { key: string; id: string; name: string; quantity: number; unitPrice: number; extraCents?: number; size?: string; toppings: string[]; removed: string[]; changes?: Changes };
 export const basketStorageKey = "yespiz-basket";
 export const configuredBasketKey = "yespizz-basket-lines";
 
 export function subscribeBasket(notify: () => void) {
-  window.addEventListener("storage", notify);
+  const refresh = (event: StorageEvent) => {
+    if (!event.key || event.key === basketStorageKey || event.key === configuredBasketKey) notify();
+  };
+  window.addEventListener("storage", refresh);
   window.addEventListener("pageshow", notify);
   return () => {
-    window.removeEventListener("storage", notify);
+    window.removeEventListener("storage", refresh);
     window.removeEventListener("pageshow", notify);
   };
 }
@@ -52,6 +56,7 @@ export function addConfiguredLines(lines: Omit<ConfiguredLine, "key">[], replace
 }
 
 export function configuredLineKey(line: Omit<ConfiguredLine, "key">) {
+  if (line.changes) return JSON.stringify([line.id, line.size, "recipe", changeKey(line.changes)]);
   return JSON.stringify([line.id, line.size, [...line.toppings].sort(), [...line.removed].sort()]);
 }
 
@@ -71,15 +76,24 @@ export function countBasketLines(simple: Basket, configured: ConfiguredLine[]) {
   return Object.values(simple).filter(quantity => quantity > 0).length + configured.length;
 }
 
-export function readBasket(): Basket {
+// All card counters read the same snapshot. Reparse only when the stored
+// contents change, including cross-tab edits and guest/member switches.
+let cachedRaw: string | undefined;
+let cachedBasket: Readonly<Basket> = {};
+
+export function readBasket(): Readonly<Basket> {
   try {
-    const stored = JSON.parse(shoppingStorage().getItem(basketStorageKey) || "{}");
-    return Object.fromEntries(
+    const raw = shoppingStorage().getItem(basketStorageKey) || "{}";
+    if (raw === cachedRaw) return cachedBasket;
+    const stored = JSON.parse(raw);
+    cachedBasket = Object.freeze(Object.fromEntries(
       menu.map(({ id }) => [
         id,
         Number.isSafeInteger(stored?.[id]) && stored[id] > 0 ? stored[id] : 0,
       ]),
-    );
+    ));
+    cachedRaw = raw;
+    return cachedBasket;
   } catch {
     return {};
   }
@@ -99,7 +113,7 @@ export function clearBasket() {
 export function setBasketItemQuantity(id: string, quantity: number): BasketAddError | null {
   if (!menu.some(item => item.id === id)) return "unavailable";
   if (!Number.isSafeInteger(quantity) || quantity < 0 || quantity > maxLineQuantity) return "quantity";
-  const basket = readBasket();
+  const basket = { ...readBasket() };
   const previous = basket[id] ?? 0;
   if (quantity > previous) return addBasketItems({ [id]: quantity - previous });
   if (quantity === previous) return null;
@@ -115,7 +129,7 @@ export function setBasketItemQuantity(id: string, quantity: number): BasketAddEr
 }
 
 export function addBasketItems(items: Basket, additionalLines: ConfiguredLine[] = []): BasketAddError | null {
-  const basket = readBasket();
+  const basket = { ...readBasket() };
   if (additionalLines.some(line => !menu.some(item => item.id === line.id) && !drinks.some(item => item.id === line.id))) return "unavailable";
   for (const [id, quantity] of Object.entries(items)) {
     if (!menu.some(item => item.id === id)) return "unavailable";

@@ -9,7 +9,14 @@ Use Node.js 22 or newer.
     npm ci
     npm run dev
 
-Open http://localhost:7031. For a production export, run npm run build and serve the out directory using a static web server.
+The installed app and the public website have separate entry points. Both can run at the same time.
+
+| Target | Local preview | Static export |
+| --- | --- | --- |
+| App with intro, bottom navigation and sheets | `npm run dev` on http://localhost:7031 | `npm run build` → `out/` for Capacitor |
+| Public website with homepage, header and dialogs | `npm run dev:web` on http://localhost:7032 | `npm run build:web` → `out-web/` |
+
+The target selects the shell at build time, independent of screen width. Keep website navigation and layout styles in `src/app/components/website.tsx`, `desktop.css` and `website.css`. The app uses `src/shell.tsx` and its own screen controls. The two previews share menu and order logic but browser storage is separate on each port.
 
 The menu, offers, reviews, account, addresses, and sample orders come from bundled fixtures. Basket, checkout, order status, favorites, and customer settings use local browser storage. Email code screens use 12345. Payments and delivery tracking are simulated, and support messages stay in the demo.
 
@@ -20,6 +27,12 @@ After demo sign-in or registration, a local flag remembers member mode until log
 The app includes the shared icon font, translations, menu fixtures, and theme styles it uses. Runtime packages are listed in package.json and pinned in package-lock.json.
 
 ## Product catalog
+
+### Pizza customization
+
+Run `npm run recipes` with Node 22.6+ alongside the local previews. The loopback service on port 7033 shares ingredient settings between the app and website. In `/admin/`, open a pizza and use **Pizza customization** to allow removal, half portions and up to three paid or free extra portions. Optional toppings start at zero. Use **Save rules** to persist changes to `.data/recipes.json`. Base product prices remain separate and device-local. Run `npm run test:recipes` to check the rules.
+
+The demo API limits edits to the local preview origins. Keep it on loopback. A deployed app needs its own hosted service with authenticated administration. To connect a static build, set `NEXT_PUBLIC_YESPIZ_RECIPE_URL` to the full recipes endpoint before building. Without this setting, static exports use bundled defaults and device-local edits. A connected client caches the last successful response for offline use. The simulated checkout validates selected portions against the loaded rules and preserves them on the receipt.
 
 The demo menu in `src/shared/base-menu.ts` contains 27 pizzas and 14 drinks. Schladminger Märzen has separate IDs for 300 ml and 500 ml. Water has no specified volume. Recipes and sizes follow the supplied menu. Prices, offers and reviews are examples.
 

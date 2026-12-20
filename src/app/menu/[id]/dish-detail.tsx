@@ -1,6 +1,7 @@
 "use client";
 import { AnimatedTitle } from "@/components/ui/animated-title";
-import { SiteHeader, SiteFooter } from "../../components/website";
+import { LoadingSkeleton } from "@/components/ui/loading-skeleton";
+import { SiteHeader, SiteFooter } from "@/shell";
 
 import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
 import { motion } from "motion/react";
@@ -11,7 +12,10 @@ import { catalogImage, useLiveCatalogState } from "../live-catalog";
 import { pizzaTone } from "../pizza-ingredients";
 import { DishOptions } from "./customize";
 import { DishDetails } from "./dish-details";
-import { ToppingControls, extras, emptyPortions } from "./controls";
+import { ToppingControls } from "./controls";
+import { useRecipes } from "@/shared/use-recipes";
+import { adjustable, isSalami, quote, type Changes } from "@/shared/recipe-rules";
+import { recipeLabels } from "../../payment/line-options";
 import { PizzaPreview } from "./pizza-preview";
 import { dishReviews, ReviewsContent } from "./reviews/reviews-screen";
 import Image from "next/image";
@@ -45,7 +49,6 @@ type DishPresentation = {
 export function DishDetail({ item: initialItem, presentation }: { item: MenuItem; presentation?: DishPresentation }) {
   const { menu } = useCatalog();
   const item = menu.find(entry => entry.id === initialItem.id) ?? initialItem;
-  const dessert = item.category === "dessert";
   const { items, failed, retry } = useLiveCatalogState();
   const live = items?.find(entry => entry.id === item.id);
   const image = (live && catalogImage(live)) ?? item.image;
@@ -55,10 +58,15 @@ export function DishDetail({ item: initialItem, presentation }: { item: MenuItem
   const back = useTranslations("Application.profile")("back");
   const format = useFormatter();
   const money = (cents: number) => format.number(cents / 100, { style: "currency", currency: "EUR" });
-  const [tab, setTab] = useState(dessert ? "details" : "extras");
+  const [tab, setTab] = useState("extras");
   const [liked, toggleSaved] = useSavedDish(item.id);
   const title = live?.name ?? t(item.key);
-  const [portions, setPortions] = useState(emptyPortions);
+  const { recipes, status: recipeStatus } = useRecipes();
+  const rules = recipes[item.id];
+  const customizable = !!live || rules.some(adjustable);
+  const selectedTab = !customizable && tab === "extras" ? "details" : tab;
+  const [changes, setChanges] = useState<Changes>({});
+  const removed = item.ingredients.filter(key => changes[key] === -2);
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState<BasketAddError | null>(null);
   const dish = useRef<HTMLElement>(null);
@@ -78,20 +86,23 @@ export function DishDetail({ item: initialItem, presentation }: { item: MenuItem
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [basket.open]);
-  const extraCost = extras.reduce((sum, extra, i) => sum + portions[i] * extra.cents, 0);
+  const quoted = quote(rules, changes);
+  const extraCost = quoted ?? 0;
+  const salami = rules.some(({ key }) => isSalami(key) && (changes[key] ?? 0) > 0);
   const unit = price + extraCost;
   const otherPizzas = menu.filter(product => product.id !== item.id);
   // Offer one of each style, prioritising the richer options after adding salami.
-  const picks = (portions[1] ? [...menu.filter(entry => entry.spicy), ...otherPizzas] : otherPizzas)
+  const picks = (salami ? [...menu.filter(entry => entry.spicy), ...otherPizzas] : otherPizzas)
     .filter(product => product.id !== item.id)
     .filter((product, index, list) => list.findIndex(other => pizzaTone(other.ingredients) === pizzaTone(product.ingredients)) === index)
     .slice(0, 2);
 
   function add(trigger: HTMLElement, product: MenuItem) {
     const custom = product === item;
-    const line = custom && extraCost ? {
-      id: item.id, name: title, quantity, unitPrice: unit, extraCents: extraCost, removed: [],
-      toppings: extras.flatMap((extra, i) => portions[i] ? [`${t(extra.key)} ${extra.grams * portions[i]} g`] : []),
+    if (custom && quoted === null) return;
+    const line = custom && Object.keys(changes).length ? {
+      id: item.id, name: title, quantity, unitPrice: unit, extraCents: extraCost, removed,
+      changes, toppings: [],
     } : null;
     const key = line ? configuredLineKey(line) : product.id;
     const failure = line ? addBasketItems({}, [{ ...line, key }]) : addBasketItems({ [key]: custom ? quantity : 1 });
@@ -120,21 +131,24 @@ export function DishDetail({ item: initialItem, presentation }: { item: MenuItem
             <Image className="pantry-glow" src={image} alt="" width={540} height={540} loading="eager" />
             <AnimatedTitle data-long={title.length > 16 ? "very" : title.length > 12 ? "long" : undefined}>{title}</AnimatedTitle>
             <p><button className="pantry-info" aria-haspopup="dialog" onClick={() => setSheet("info")}>
-              {t(`${item.key}Short`)} <Info size={13} />
+              <span aria-live="polite">{Object.keys(changes).length
+                ? recipeLabels(changes, t).join(" · ")
+                : t(`${item.key}Short`)}</span> <Info size={13} />
             </button></p>
-            <PizzaPreview image={image} portions={portions} scrollContainer={presentation?.scrollContainer} />
+            <PizzaPreview image={image} changes={changes} scrollContainer={presentation?.scrollContainer} />
           </header>
-          <Tabs selectedKey={tab} onSelectionChange={key => setTab(String(key))} className="pantry-panel">
-            <SlidingTabList label={title} className="pantry-tabs" value={tab}
+          <Tabs selectedKey={selectedTab} onSelectionChange={key => setTab(String(key))} className="pantry-panel">
+            <SlidingTabList label={title} className="pantry-tabs" value={selectedTab}
               items={[
-                ...(!dessert ? [["extras", t("extras")] as const] : []),
+                ...(customizable ? [["extras", t("customize")] as const] : []),
                 ["details", t("dishDetails")],
                 ["suggest", t("forYou")],
               ]}>
-              {tab === "extras" ? (
+              {selectedTab === "extras" ? (
                 live ? <DishOptions item={live} standalone={false} connectionFailed={failed} retry={retry} />
-                  : <ToppingControls portions={portions} setPortions={setPortions} />
-              ) : tab === "details" ? <DishDetails item={item} /> : <>
+                  : recipeStatus === "loading" ? <LoadingSkeleton layout="rows" />
+                  : <ToppingControls item={item} rules={rules} changes={changes} onChange={setChanges} />
+              ) : selectedTab === "details" ? <DishDetails item={item} changes={changes} /> : <>
                 <div className="pantry-label"><h2>{t("recommend")}</h2>
                   <Link href="/menu/?recommended=true">{t("seeAll")} <ChevronRight size={14} /></Link>
                 </div>
@@ -149,6 +163,7 @@ export function DishDetail({ item: initialItem, presentation }: { item: MenuItem
         </div>
       </div>
       <footer className="dish-purchase" ref={footer}>
+        {quoted === null && <p role="alert">{t("recipeChanged")} <button type="button" onClick={() => setChanges({})}>{t("resetExtras")}</button></p>}
         {error && <p role="alert">{t(basketErrorKey[error], { max: maxLineQuantity })}</p>}
         {(extraCost > 0 || count > 0) && <div className="pantry-summary">
           <span>{extraCost > 0 && `${money(price)} + ${t("extraPrice", { price: money(extraCost) })}`}</span>
@@ -161,7 +176,7 @@ export function DishDetail({ item: initialItem, presentation }: { item: MenuItem
         <div className="pantry-actions">
           <RollingCounter start={1} min={1} max={maxLineQuantity} value={quantity} onChange={setQuantity}
             label={t("quantity")} lessLabel={t("decrease")} moreLabel={t("increase")} />
-          <PressButton className="primary-action" onClick={e => add(e.currentTarget, item)}>
+          <PressButton disabled={quoted === null} className="primary-action" onClick={e => add(e.currentTarget, item)}>
             {t("addToBasket")} <strong aria-live="polite" key={unit * quantity}>{money(unit * quantity)}</strong>
           </PressButton>
         </div>

@@ -33,7 +33,7 @@ html[data-android] .main-tabs > .catalog-layer {
 }
 html[data-android] .catalog-basket-backdrop {
   height: var(--basket-top);
-  background: linear-gradient(transparent, #000c);
+  background: linear-gradient(transparent, rgb(var(--edge-fade) / 80%));
 }
 /* Keep the shield over the viewport as the shaded edge moves up with the page. */
 html[data-android] .catalog-basket-backdrop::after {
@@ -73,7 +73,6 @@ html[data-android] .main-tabs > .catalog-basket-preview::before {
   padding: 0 var(--basket-inset) var(--basket-bottom);
   --basket-remaining: calc(var(--basket-travel) * (1 - var(--basket-progress)));
   transform: translate3d(0, var(--basket-remaining), 0);
-  color-scheme: dark;
   background: var(--basket-bg);
   color: var(--basket-ink);
   --foreground: var(--basket-ink);

@@ -1,43 +1,74 @@
 "use client";
 
-import type { Dispatch, SetStateAction } from "react";
 import Image from "next/image";
-import { RotateCcw } from "lucide-react";
+import { Minus, Plus, RotateCcw } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { RollingCounter } from "../../components/rolling-counter";
+import type { Ingredient, MenuItem } from "@/shared/base-menu";
+import { adjustable, steps, type Changes, type Rule } from "@/shared/recipe-rules";
+import { ingredientIcons } from "./dish-details";
 
-export const extras = [
-  { key: "mozzarella", art: "mozzarella-cinematic", grams: 30, cents: 150 },
-  { key: "salami", art: "pepperoni-cinematic", grams: 20, cents: 200 },
-  { key: "tomatoSauce", art: "tomatoSauce", grams: 20, cents: 60 },
-] as const;
+const images: Partial<Record<Ingredient, string>> = {
+  mozzarella: "mozzarella-cinematic", tomatoSauce: "tomatoSauce", freshBasil: "freshBasil",
+  neapolitan: "pepperoni-cinematic", calabrian: "pepperoni-cinematic",
+};
 
-export const emptyPortions = () => extras.map(() => 0);
-
-export function ToppingControls({ portions, setPortions }: {
-  portions: number[];
-  setPortions: Dispatch<SetStateAction<number[]>>;
+export function ToppingControls({ item, rules, changes, onChange }: {
+  item: MenuItem;
+  rules: Rule[];
+  changes: Changes;
+  onChange: (changes: Changes) => void;
 }) {
   const format = useFormatter();
   const t = useTranslations("Application.menu");
   const money = (cents: number) => format.number(cents / 100, { style: "currency", currency: "EUR" });
+  const base = rules.filter(rule => item.ingredients.includes(rule.key) && adjustable(rule));
+  const optional = rules.filter(rule => !item.ingredients.includes(rule.key) && rule.max);
+  const reset = <button type="button" disabled={!Object.keys(changes).length} onClick={() => onChange({})}>
+    <RotateCcw size={14} /> {t("resetExtras")}
+  </button>;
+
+  function row(rule: Rule) {
+    const { key, cents } = rule;
+    const included = item.ingredients.includes(key);
+    const choices = steps(rule);
+    const value = choices.includes(changes[key] ?? 0) ? changes[key] ?? 0 : 0;
+    const index = choices.indexOf(value);
+    const title = t(key);
+    const Icon = ingredientIcons[key];
+    const label = value === -2 ? t("none") : value === -1 ? t("half") :
+      value > 0 ? "+" + value : included ? t("regular") : "0";
+    function select(next: number) {
+      const updated = { ...changes };
+      if (next === 0) delete updated[key];
+      else updated[key] = next;
+      onChange(updated);
+    }
+    return <div key={key} className="pantry-row recipe-row" data-amount={value < 0 ? "less" : value ? "more" : "base"}>
+      {images[key] ? <Image src={`/menu/ingredients/${images[key]}.webp`} alt="" width={50} height={50} />
+        : <span className="recipe-icon"><Icon size={22} strokeWidth={1.8} /></span>}
+      <div>
+        <h3>{title}</h3>
+        <p>{value === -2 ? t("removed") : value === -1 ? t("halfPortion") :
+          value > 0 ? "+" + money(cents * value) :
+          rule.max ? t("portionPrice", { price: money(cents) }) : t("included")}</p>
+      </div>
+      <div className="recipe-stepper" role="group" aria-label={title}>
+        <button type="button" aria-label={t("decrease") + " · " + title} disabled={index === 0}
+          onClick={() => select(choices[index - 1])}><Minus size={16}/></button>
+        <output aria-label={title} aria-live="polite"><span key={value}>{label}</span></output>
+        <button type="button" aria-label={t("increase") + " · " + title} disabled={index === choices.length - 1}
+          onClick={() => select(choices[index + 1])}><Plus size={17}/></button>
+      </div>
+    </div>;
+  }
   return <>
-    <div className="pantry-label">
-      <h2>{t("extraToppings")}</h2>
-      <button disabled={!portions.some(Boolean)} onClick={() => setPortions(emptyPortions())}><RotateCcw size={14} /> {t("resetExtras")}</button>
-    </div>
-    {extras.map((extra, i) => {
-      const value = portions[i];
-      const title = t(extra.key);
-      return <div className="pantry-row" key={extra.key} data-added={value > 0 || undefined}>
-        <Image src={`/menu/ingredients/${extra.art}.webp`} alt="" width={54} height={54} />
-        <div><h3>{title}</h3>
-          <p>{extra.grams * (value || 1)} g · +{money(extra.cents * (value || 1))}{!value && ` ${t("each")}`}</p>
-        </div>
-        <RollingCounter start={value} value={value} max={3} label={title}
-          lessLabel={`${t("decrease")} · ${title}`} moreLabel={`${t("increase")} · ${title}`}
-          onChange={next => setPortions(prev => prev.map((v, j) => i === j ? next : v))} />
-      </div>;
-    })}
+    {!!base.length && <>
+      <div className="pantry-label"><h2>{t("onPizza")}</h2>{reset}</div>
+      {base.map(row)}
+    </>}
+    {!!optional.length && <>
+      <div className="pantry-label"><h2>{t("extraToppings")}</h2>{!base.length && reset}</div>
+      {optional.map(row)}
+    </>}
   </>;
 }

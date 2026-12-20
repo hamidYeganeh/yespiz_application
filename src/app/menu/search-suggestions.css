@@ -1,6 +1,6 @@
 .browse-menu[data-search] > .browse-header:has(.browse-field, .menu-search-trigger) {
   position: sticky;
-  top: var(--home-inset);
+  top: calc(var(--site-bar, 0px) + var(--home-inset));
   z-index: 4;
   isolation: isolate;
 }

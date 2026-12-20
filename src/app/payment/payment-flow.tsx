@@ -12,6 +12,7 @@ import { ProductImage } from "../menu/product-image";
 import Link from "next/link";
 import { BottomSheet } from "@/components/ui/xevrion-stacked-drawer";
 import { BasketLine } from "./basket-line";
+import { lineOptions } from "./line-options";
 import { useBasketContents } from "./basket-bar";
 import { offerCode, offerAmount, checkoutOfferDraft } from "./discount";
 import type { StoredOrder } from "../orders/order-data";
@@ -23,6 +24,8 @@ import { useTranslations, useLocale } from "next-intl";
 import { playUiSound } from "../ui-sounds";
 import { PageTransition } from "../components/page-transition";
 import { useCatalog } from "@/shared/use-catalog";
+import { useRecipes } from "@/shared/use-recipes";
+import { quote } from "@/shared/recipe-rules";
 import { pizzaTone } from "../menu/pizza-ingredients";
 import { ScheduleOrder } from "../../components/ui/calendar-widget";
 import { useProfileValue } from "../profile/profile-data";
@@ -119,6 +122,7 @@ export function PaymentFlow() {
   const router = useRouter();
   const { ready, basket, configured, count, lines } = useBasketContents();
   const { menu, drinks } = useCatalog();
+  const { recipes, status: recipeStatus } = useRecipes();
   const entries = menu.filter(item => basket[item.id]);
   const { items: liveMenu, failed: menuFailed, retry: retryMenu } = useLiveCatalogState();
   const [editingLine, setEditingLine] = useState("");
@@ -130,7 +134,8 @@ export function PaymentFlow() {
       line.toppings.some(id => !item.addOns.some(option => option.id === id)) ||
       line.removed.some(ingredient => !item.removable.includes(ingredient));
   }) : [];
-  const hasUnavailableItems = blockedItems.length > 0 || blockedLines.length > 0 ||
+  const invalidRecipe = configured.some(line => line.changes && quote(recipes[line.id] ?? [], line.changes) === null);
+  const hasUnavailableItems = invalidRecipe || blockedItems.length > 0 || blockedLines.length > 0 ||
     (!liveMenu && configured.some(line => !menu.some(item => item.id === line.id) && !drinks.some(item => item.id === line.id)));
   const [panel, setPanel] = useState<Panel | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -175,7 +180,8 @@ export function PaymentFlow() {
 
   const featured = lines[0]?.item;
   const featuredDrink = drinks.find(drink => drink.id === lines[0]?.custom?.id);
-  const tone = pizzaTone(featured?.ingredients ?? []);
+  const ingredients = featured?.ingredients.filter(key => !lines[0].custom?.removed.includes(key)) ?? [];
+  const tone = pizzaTone(ingredients);
   const basketWarnings = <>
     {basketOverLimit && <p role="alert">{t("basketLimit", {lines:maxBasketLines, quantity:maxLineQuantity})}</p>}
     {hasUnavailableItems && <p role="alert">{t("unavailableItems")}</p>}
@@ -343,7 +349,7 @@ export function PaymentFlow() {
             aria-haspopup="dialog" onClick={() => setPanel("basket")}>
             <span className="checkout-art" aria-hidden="true">
               <ProductImage src={featured?.image ?? featuredDrink?.angledPhoto ?? sideImage(lines[0]?.custom?.id) ?? "/orders/pizza.webp"} alt="" width={400} height={400} loading="eager" />
-              {featured && (tone === "pepperoni" || featured.ingredients.includes("freshBasil")) && <Image src={tone === "pepperoni" ? "/menu/ingredients/pepperoni-cinematic.webp" : "/menu/ingredients/freshBasil.webp"}
+              {featured && (tone === "pepperoni" || ingredients.includes("freshBasil")) && <Image src={tone === "pepperoni" ? "/menu/ingredients/pepperoni-cinematic.webp" : "/menu/ingredients/freshBasil.webp"}
                 alt="" width={96} height={96} />}
             </span>
             <strong>{t("yourOrder")}</strong>
@@ -389,7 +395,7 @@ export function PaymentFlow() {
           <div className="checkout-total" aria-live="polite" aria-atomic="true">
             <strong>{dish("total")}</strong><b>{money(total, subtotal)}</b>
           </div>
-          <Button fullWidth isDisabled={!addressesReady || !cardsReady || !paymentMethod}
+          <Button fullWidth isDisabled={!addressesReady || !cardsReady || !paymentMethod || recipeStatus === "loading"}
             aria-haspopup="dialog" onPress={() => needsBasketReview ? setPanel("basket") :
               !address || !kitchen ? editAddress(address) : setPanel("review")}>
             {needsBasketReview ? t("reviewBasket") : !address ? settings("addAddress") :
@@ -409,10 +415,11 @@ export function PaymentFlow() {
                 const custom = line.custom;
                 const item = catalogById.get(custom?.id ?? line.key);
                 const price = custom ? displayUnitPrice(custom) / 100 : item ? item.price / 100 : line.price;
-                const options = custom ? [custom.size, ...custom.toppings.map(id => "+" + (item?.addOns.find(option => option.id === id)?.name ?? id)),
-                  ...custom.removed.map(ingredient => "−" + ingredient)].filter(Boolean).join(" · ") : undefined;
+                const options = custom && item ? lineOptions(custom, dish, item.addOns) : undefined;
                 return <BasketLine key={line.key} line={line} price={price} editable
                   name={item?.name} image={item && catalogImage(item)} options={options}>
+                  {custom?.changes && quote(recipes[custom.id] ?? [], custom.changes) === null &&
+                    <small role="alert">{dish("recipeChanged")}</small>}
                   {custom && item?.available && <>
                     <Button size="sm" variant="secondary" aria-expanded={editingLine === custom.key}
                       onPress={() => setEditingLine(editingLine === custom.key ? "" : custom.key)}>

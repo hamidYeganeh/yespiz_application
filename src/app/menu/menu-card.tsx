@@ -81,7 +81,7 @@ export function MenuCard({ item, eager = false, vertical = false, graphic = fals
         else flushSync(() => setOpening(true));
       }} transitionTypes={["slide"]}>
       <PendingNavigation />
-      {graphic && artwork && <PizzaAtmosphere image={artwork} />}
+      {graphic && artwork && <PizzaAtmosphere image={artwork} eager={eager} />}
       <CardPart ref={revealPhoto ? photoAnchor : undefined} name={prefix && prefix + "-photo"} className="menu-card-photo">
         {artwork && <ProductImage data-product-photo loading={eager ? "eager" : "lazy"} data-overhead={graphic && !item.angledPhoto || undefined}
           data-photo-in-view={revealPhoto ? photoInView : undefined} src={artwork} width={280} height={280}

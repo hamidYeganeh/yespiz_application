@@ -7,6 +7,7 @@ import { basketErrorKey, readConfiguredBasket, saveConfiguredBasket, setBasketIt
 import type { useBasketContents } from "./basket-bar";
 import "./basket-line.css";
 import { sideImage } from "./sides";
+import { lineOptions } from "./line-options";
 
 type Line = ReturnType<typeof useBasketContents>["lines"][number];
 
@@ -18,8 +19,7 @@ export const BasketLine = memo(function BasketLine({ line, editable, children, o
   const [error, setError] = useState(false);
   const { item, custom, quantity } = line;
   const title = name ?? (item ? t(item.key) : custom?.name);
-  const details = options ?? (custom && [custom.size, ...custom.toppings.map(v => "+" + v),
-    ...custom.removed.map(v => "−" + v)].filter(Boolean).join(" · "));
+  const details = options ?? (custom && lineOptions(custom, t));
   const money = (value: number) => format.number(value, {style: "currency", currency: "EUR"});
 
   function update(next: number) {

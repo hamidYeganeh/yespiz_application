@@ -1,6 +1,3 @@
-.card-add-label, .web-filter-heading, .desktop-nav-label, .welcome-art, .welcome-heading, .auth-options .welcome-guest svg { display: none; }
-.main-tab-content .catalog-tools { display: contents; }
-
 /* Mid-sized browser windows can use the available width before the side panels fit. */
 @media (min-width: 34rem) {
   html:not([data-native]) {

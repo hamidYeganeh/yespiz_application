@@ -4,6 +4,8 @@ import { ArrowRight, Package, PackageOpen } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useContext, useMemo, useSyncExternalStore } from "react";
 import { useCatalog } from "@/shared/use-catalog";
+import { useRecipes } from "@/shared/use-recipes";
+import { quote } from "@/shared/recipe-rules";
 import { BasketDockContext } from "../components/catalog-preview-context";
 import { playDockIcon, useDockPlayer } from "../components/dock-icon";
 import type { BasketSwipe } from "../(tabs)/use-basket-slide";
@@ -16,6 +18,7 @@ function basketSnapshot() {
 
 export function useBasketContents() {
   const { menu, drinks } = useCatalog();
+  const { recipes } = useRecipes();
   const snapshot = useSyncExternalStore(subscribeBasket, basketSnapshot, () => "");
   return useMemo(() => {
     const [basket, stored] = JSON.parse(snapshot || "[{},[]]") as [Basket, ConfiguredLine[]];
@@ -23,6 +26,11 @@ export function useBasketContents() {
       const drink = drinks.find(d => d.id === line.id);
       if (drink) return { ...line, unitPrice: drink.price };
       const pizza = menu.find(d => d.id === line.id);
+      if (pizza && line.changes) {
+        const extraCents = quote(recipes[pizza.id], line.changes);
+        if (extraCents === null) return line;
+        return { ...line, extraCents, unitPrice: Math.round(pizza.price * 100) + extraCents };
+      }
       if (pizza && line.extraCents !== undefined && Number.isSafeInteger(line.extraCents) && line.extraCents >= 0)
         return { ...line, unitPrice: Math.round(pizza.price * 100) + line.extraCents };
       return line;
@@ -38,7 +46,7 @@ export function useBasketContents() {
     const count = lines.reduce((sum, line) => sum + line.quantity, 0);
     const subtotal = lines.reduce((sum, line) => sum + line.quantity * line.price, 0);
     return { lines, count, subtotal, basket, configured, ready: Boolean(snapshot) };
-  }, [snapshot, menu, drinks]);
+  }, [snapshot, menu, drinks, recipes]);
 }
 
 export function BasketDock({ companion = false }: { companion?: boolean }) {

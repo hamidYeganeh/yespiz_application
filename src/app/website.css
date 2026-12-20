@@ -52,7 +52,11 @@ html:not([data-native]) {
   color: var(--muted); font-size: .85rem;
   .site-row { flex-wrap: wrap; row-gap: 4px; }
   .site-logo img { width: 82px; }
-  a[download] { margin-left: auto; color: var(--surface-foreground); }
+  a[download] {
+    margin-left: auto; color: var(--surface-foreground);
+    max-width: 100%; white-space: normal; text-wrap: balance;
+    svg { flex: none; }
+  }
 }
 
 html:not([data-native]) {
@@ -61,8 +65,6 @@ html:not([data-native]) {
   .catalog-layer > .feed-dock:has(.home-order-card) { pointer-events: none; }
   .feed-dock .home-order-card { position: fixed; inset: auto auto 18px 50%; translate: -50% 0; width: min(94%, 32rem); pointer-events: auto; }
   .home-feed { --home-header-height: 0px; --home-inset: clamp(12px, 1.4vw, 24px); padding-bottom: 30px; }
-  .home-feed:has(.main-tab-content[data-active] .browse-header) { padding: 18px var(--site-pad); }
-  .browse-menu .browse-header { top: var(--site-bar); }
   .site-cart.main-tabs[data-basket-sliding] { min-height: 0; }
   &:has(.main-tabs[data-basket-sliding]) { overflow: hidden; }
   .main-tabs[data-basket-sliding] .catalog-surface { position: relative; height: auto; }
@@ -123,7 +125,7 @@ html:not([data-native]) {
     .pantry-layout .pantry.dish { width: 100%; }
     .pantry-layout .pantry-nav { position: fixed; top: var(--site-bar); }
     .pantry-layout .pantry-panel, .pantry-layout .dish-purchase { padding-right: var(--edge); }
-    .pantry .pantry-hero { top: calc(var(--site-bar) + var(--pinned-height) + var(--panel-overlap) - var(--hero-height)); }
+    .pantry .main-tab-viewport { --pantry-offset: var(--site-bar); }
     .pantry-layout .site-footer { padding-bottom: 140px; }
     .checkout-flow + .site-footer, body:has(.checkout-actions) > .site-footer { padding-bottom: 140px; }
     .main-tabs[data-basket-sliding] .catalog-surface { transform: none; }
@@ -142,6 +144,11 @@ html:not([data-native]) {
   .site-header nav a { font-size: clamp(.72rem, 3.2vw, .9rem); }
   .site-footer .site-row { gap: 4px 20px; }
   .site-footer a[download] { margin-left: 0; }
+}
+@media (min-width: 56rem) {
+  html:not([data-native]) .home-feed:has(.main-tab-content[data-active] .browse-header) {
+    padding: 18px var(--site-pad);
+  }
 }
 @media (max-width: 34rem) {
   .site-actions { gap: 4px; }

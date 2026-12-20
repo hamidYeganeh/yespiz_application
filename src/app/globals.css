@@ -5,6 +5,9 @@
 @import "../shared/styles/theme.css";
 @import "../shared/styles/mobile-controls.css";
 
+.card-add-label, .web-filter-heading, .desktop-nav-label, .welcome-art, .welcome-heading, .auth-options .welcome-guest svg { display: none; }
+.main-tab-content .catalog-tools { display: contents; }
+
 /* Font icons follow the HeroUI button size independently of its label typography. */
 .button--icon-only > .freud-icon {
   display: inline-grid;
@@ -52,10 +55,16 @@ html[data-android] .profile-drawer-backdrop:not([data-exiting]) :is(.modal__head
   animation-duration: 245ms;
 }
 html[data-android] .home-deals .menu-card-graphic .menu-card-photo {
+  /* Steam moves independently. Only the pizza needs a shadow. */
+  filter: none;
+}
+html[data-android] .home-deals .menu-card-graphic .menu-card-photo > img {
   filter: drop-shadow(0 .6rem .5rem #4017034a);
 }
-html[data-android] .main-tab-content[inert] .menu-card-photo::before,
-html[data-android] .main-tab-content[inert] .menu-card-photo::after {
+html[data-android] .home-deals .menu-card-photo:has(> img[data-photo-in-view="false"])::before,
+html[data-android] .home-deals .menu-card-photo:has(> img[data-photo-in-view="false"])::after,
+html[data-android] :is(.main-tab-content[inert], .catalog-layer[inert], .catalog-layer[aria-hidden="true"]) .menu-card-photo::before,
+html[data-android] :is(.main-tab-content[inert], .catalog-layer[inert], .catalog-layer[aria-hidden="true"]) .menu-card-photo::after {
   animation-play-state: paused;
 }
 

@@ -1,4 +1,4 @@
-import { Capacitor } from "@capacitor/core";
+export const website = process.env.NEXT_PUBLIC_YESPIZ_TARGET === "website";
 
 const entryKey = "yespiz-app-entered";
 const memberKey = "yespiz.demo.signed-in";
@@ -34,7 +34,7 @@ export function resumeDemoMember() {
 
 export function isGuest() {
   const entry = currentEntry();
-  if (entry || Capacitor.isNativePlatform()) return entry === "guest";
+  if (entry) return entry === "guest";
   // A direct web visit (including a shared product URL) starts in the
   // guest's tab unless a previous sign-in is still valid.
   try { return localStorage.getItem(memberKey) !== "1"; } catch { return true; }
@@ -46,7 +46,7 @@ export function shoppingStorage() {
 }
 
 export function isNewAppEntry() {
-  if (!Capacitor.isNativePlatform()) return false;
+  if (website) return false;
   const [navigation] = performance.getEntriesByType("navigation");
   if (navigation && new URL(navigation.name).pathname !== "/") return false;
   return !currentEntry();

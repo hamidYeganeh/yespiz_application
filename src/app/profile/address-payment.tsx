@@ -149,7 +149,7 @@ export const defaultCards = ["8395","4679","2766","3892"];
 export function PaymentMark({ value }: { value: string }) {
   const image = ({"Google Pay":"google","Apple Pay":"apple","PayPal":"paypal"} as Record<string,string>)[value];
   if (image) return <Image width={34} height={32} className={"payment-mark" + (image === "apple" ? " apple-mark" : "")} alt="" src={"/profile/"+image+".png"} />;
-  if (value === "Klarna" || value === "Stripe") return <span aria-hidden className="rounded-lg px-2 py-1 font-black" style={{background:value==="Klarna"?"#ffb3c7":"#635bff",color:value==="Klarna"?"black":"white"}}>{value==="Klarna"?"K.":"stripe"}</span>;
+  if (value === "Klarna" || value === "Stripe") return <span aria-hidden className="payment-wordmark rounded-lg px-2 py-1 font-black" style={{background:value==="Klarna"?"#ffb3c7":"#635bff",color:value==="Klarna"?"black":"white"}}>{value==="Klarna"?"K.":"stripe"}</span>;
   return <Icon name="credit-card"/>;
 }
 export function Payments() {

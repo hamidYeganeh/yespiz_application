@@ -4,7 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 7031",
+    "dev:web": "node scripts/website.mjs dev",
+    "recipes": "node --experimental-strip-types scripts/recipes.mjs",
+    "test:recipes": "node --experimental-strip-types --test scripts/recipe-rules.test.mjs",
     "build": "next build",
+    "build:web": "node scripts/website.mjs build",
+    "postbuild:web": "node scripts/normalize-export.mjs out-web",
     "postbuild": "node scripts/normalize-export.mjs",
     "capacitor:copy:after": "node scripts/exclude-website-download.mjs",
     "lint": "eslint",

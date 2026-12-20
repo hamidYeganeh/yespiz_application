@@ -1,12 +1,13 @@
 "use client";
 
-import { Capacitor } from "@capacitor/core";
+import "../desktop.css";
+import "../website.css";
 import { BadgePercent, Bell, CircleHelp, CreditCard, Download, Heart, MapPin, Menu, Settings, ShoppingCart, UserRound } from "lucide-react";
 import { motion } from "motion/react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode, type Ref } from "react";
+import { useEffect, useEffectEvent, useRef, type ReactNode, type Ref } from "react";
 import { signInHref } from "@/lib/sign-in-return";
 import { BrandLogo } from "./brand-logo";
 import { useGuest } from "./guest-session";
@@ -15,29 +16,21 @@ import { useBasketSlide } from "../(tabs)/use-basket-slide";
 import { useBasketContents } from "../payment/basket-bar";
 import { BasketPreview } from "../payment/basket-preview";
 
-const Web = createContext(false);
-const subscribe = () => () => {};
-const isWeb = () => !Capacitor.isNativePlatform();
-const server = () => true;
 const apk = "/downloads/Yespiz-Demo-1.9.6.apk";
 
-export function Website({ children }: { children: ReactNode }) {
-  const web = useSyncExternalStore(subscribe, isWeb, server);
+export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname().replace(/\/$/, "");
-  useLayoutEffect(() => {
-    document.documentElement.toggleAttribute("data-native", !isWeb());
-  }, []);
   // The catalog and its product overlays each own a basket and a focus scope.
-  const standalone = web && path !== "" && !/^\/(menu(?:\/\d+)?|profile|orders|launch|admin|[\w-]+-preview)$/.test(path);
-  const account = web && (path.startsWith("/notifications") || (path.startsWith("/profile/") && !path.startsWith("/profile/offers")));
-  return <Web.Provider value={web}>
+  const standalone = path !== "" && !/^\/(menu(?:\/\d+)?|profile|orders|launch|admin|[\w-]+-preview)$/.test(path);
+  const account = path.startsWith("/notifications") || (path.startsWith("/profile/") && !path.startsWith("/profile/offers"));
+  return <>
     {standalone && <PageNavigation key={path} />}
     {account ? <div className="site-settings">
       <AccountLinks path={path} />
       <div className="site-settings-body">{children}</div>
     </div> : children}
     {standalone && !path.startsWith("/auth") && <SiteFooter />}
-  </Web.Provider>;
+  </>;
 }
 
 function AccountLinks({ path }: { path: string }) {
@@ -85,11 +78,7 @@ function PageNavigation() {
 
 type HeaderProps = { openBasket: () => void; inactive?: boolean; headerRef?: Ref<HTMLElement> };
 
-export function SiteHeader(props: HeaderProps) {
-  return useContext(Web) ? <Navigation {...props} /> : null;
-}
-
-function Navigation({ openBasket, inactive, headerRef }: HeaderProps) {
+export function SiteHeader({ openBasket, inactive, headerRef }: HeaderProps) {
   const t = useTranslations("Application");
   const guest = useGuest();
   const german = useLocale().startsWith("de");
@@ -131,7 +120,6 @@ function Navigation({ openBasket, inactive, headerRef }: HeaderProps) {
 export function SiteFooter({ inactive }: { inactive?: boolean }) {
   const t = useTranslations("Application");
   const german = useLocale().startsWith("de");
-  if (!useContext(Web)) return null;
   return <footer className="site-footer" inert={inactive}>
     <div className="site-row">
       <Link href="/" className="site-logo" aria-label="Yespiz"><BrandLogo /></Link>

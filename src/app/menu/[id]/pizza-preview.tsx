@@ -1,13 +1,16 @@
 import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
 import Image from "next/image";
 import { PizzaSteam } from "../../components/pizza-steam";
+import type { Changes } from "@/shared/recipe-rules";
 
-export function PizzaPreview({ image, portions, scrollContainer }: {
+export function PizzaPreview({ image, changes, scrollContainer }: {
   image: string;
-  portions: number[];
+  changes: Changes;
   scrollContainer?: RefObject<HTMLDivElement | null>;
 }) {
   const stage = useRef<HTMLDivElement>(null);
+  const portions = [changes.mozzarella, Math.max(0, changes.neapolitan ?? 0) + Math.max(0, changes.calabrian ?? 0),
+    changes.tomatoSauce, changes.freshBasil];
 
   useEffect(() => {
     const preview = stage.current;
@@ -32,7 +35,8 @@ export function PizzaPreview({ image, portions, scrollContainer }: {
     };
     const measure = () => {
       const style = getComputedStyle(hero);
-      distance = Math.max(1, -parseFloat(style.top));
+      const headerOffset = parseFloat(style.getPropertyValue("--pantry-offset")) || 0;
+      distance = Math.max(1, headerOffset - parseFloat(style.top));
       const available = preview.offsetTop + preview.offsetHeight - distance - parseFloat(style.paddingTop);
       // Reserve the extra room on tall phones for toppings falling from above.
       const pizzaHeight = Math.min(184, Math.max(0, available));
@@ -57,9 +61,9 @@ export function PizzaPreview({ image, portions, scrollContainer }: {
     <PizzaSteam scene="dish" className="pantry-steam" />
     <div className="pantry-pizza">
       <Image data-product-photo src={image} width={540} height={540} alt="" loading="eager" />
-      {portions.map((count, i) => Array.from({ length: count }, (_, portion) =>
+      {portions.map((count, i) => Array.from({ length: Math.max(0, count ?? 0) }, (_, portion) =>
         <div className={`pantry-layer layer-${i}`} key={`${i}-${portion}`}>
-          {Array.from({ length: [8, 4, 5][i] }, (_, n) => {
+          {Array.from({ length: [8, 4, 5, 3][i] }, (_, n) => {
             const seed = n + portion * 8 + i * 29;
             const angle = seed * 2.4;
             const radius = 12 + (seed * 13 % 23);

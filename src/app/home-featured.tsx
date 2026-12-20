@@ -8,7 +8,6 @@ import { Heart } from "lucide-react";
 import { useShouldReduceMotion } from "@animate-ui/react/utils/motion";
 import { animate, motion, useMotionValue, type Variants } from "motion/react";
 import { ForwardIcon } from "@/shared/icons/back-icon";
-import { useCatalog } from "@/shared/use-catalog";
 import { type MenuItem } from "@/shared/base-menu";
 import { CatalogPreviewContext } from "./components/catalog-preview-context";
 import { CardBasketControl } from "./menu/card-basket-control";
@@ -36,8 +35,7 @@ const placements: Variants = {
   }),
 };
 
-export function HomeFeatured() {
-  const featured = useCatalog().menu.filter(item => item.key === "margherita" || item.key === "salamiPizza");
+export function HomeFeatured({ featured }: { featured: MenuItem[] }) {
   const t = useTranslations("Application.home");
   const dish = useTranslations("Application.menu");
   const [deck, setDeck] = useState<{ active: number; turn: Turn | null }>({ active: 0, turn: null });
@@ -119,13 +117,14 @@ function FeaturedPizza({ item, active }: { item: MenuItem; active: boolean }) {
       aria-label={name} aria-describedby={ingredientCaption} onNavigate={event => {
         if (anchor.current && preview?.openProduct(item.id, anchor.current)) event.preventDefault();
       }}>
-      <PizzaAtmosphere image={artwork} />
+      <PizzaAtmosphere image={artwork} eager={active} />
       <div className="home-feature-copy">
         <h3>{name}</h3>
         <PizzaCardIngredients ingredients={item.ingredients} captionId={ingredientCaption} />
       </div>
       <ProductImage className="home-feature-image" data-product-photo src={artwork} alt="" width={800} height={800}
-        sizes="(max-width: 544px) 80vw, (min-width: 56rem) min(44vw, 560px), 400px" loading={active ? "eager" : "lazy"} />
+        sizes="(max-width: 544px) 80vw, (min-width: 56rem) min(44vw, 560px), 400px"
+        fetchPriority={active ? "high" : "auto"} loading={active ? "eager" : "lazy"} />
     </Link>
     <button className="home-feature-save" type="button" aria-label={`${t("saveDish")} · ${name}`}
       aria-pressed={saved} onClick={toggleSaved}>

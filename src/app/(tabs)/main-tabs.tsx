@@ -19,7 +19,7 @@ import { BasketPreview } from "../payment/basket-preview";
 import { useBasketConfirmation } from "../payment/basket-confirmation";
 import { useBasketSlide } from "./use-basket-slide";
 import { useGuest } from "../components/guest-session";
-import { SiteHeader, SiteFooter } from "../components/website";
+import { SiteHeader, SiteFooter } from "@/shell";
 
 const screens = { home: memo(HomeFeed), menu: memo(MenuTab) } as const;
 type Selection = {
@@ -64,20 +64,23 @@ export function MainTabs() {
   }, [path]);
 
   const openProduct = useCallback((id: string, anchor: HTMLElement) => {
-    if ((current !== "home" && current !== "menu") || !menu.some(item => item.id === id)) return false;
+    // Read the committed tab at click time so switching tabs keeps the
+    // preview context stable for every mounted pizza card.
+    const origin = lastTab.current;
+    if ((origin !== "home" && origin !== "menu") || !menu.some(item => item.id === id)) return false;
     const frame = viewport.current?.getBoundingClientRect();
     if (!frame) return false;
     const tile = anchor.getBoundingClientRect();
     const source = anchor.querySelector<HTMLElement>("[data-product-photo]") ?? anchor.querySelector("img");
     const photo = source?.getBoundingClientRect();
     const clip = `inset(${Math.max(0, tile.top)}px ${Math.max(0, frame.right - tile.right)}px ${Math.max(0, window.innerHeight - tile.bottom)}px ${Math.max(0, tile.left - frame.left)}px round 1.25rem)`;
-    const next = { id, origin: current, clip, photo: photo ? { x: photo.x, y: photo.y, width: photo.width, height: photo.height } : null };
+    const next = { id, origin, clip, photo: photo ? { x: photo.x, y: photo.y, width: photo.width, height: photo.height } : null };
     // Keep the exact card in memory only. The same dish can appear twice on Home.
     setSelection({ ...next, source });
     setProductOpen(true);
     window.history.pushState({ yespizProduct: next }, "", `/menu/${id}/`);
     return true;
-  }, [current, setSelection, setProductOpen]);
+  }, [setSelection, setProductOpen]);
   const preview = useMemo(() => ({ openProduct, confirmAddition }), [openProduct, confirmAddition]);
 
   function closeProduct() {

@@ -7,6 +7,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { menu } from "@/shared/base-menu";
 import { retiredNames } from "../order-data";
 import { sideImage } from "../../payment/sides";
+import { lineOptions } from "../../payment/line-options";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { CalendarDays, Check, CircleCheck, CircleX, Copy, CreditCard, MapPin, Star } from "lucide-react";
@@ -22,6 +23,7 @@ import { OrderTracking } from "./tracking";
 
 export function OfflineOrder() {
   const t = useTranslations("Application");
+  const dish = useTranslations("Application.menu");
   const format = useFormatter();
   const reference = useSearchParams().get("ref") || "1";
   const { order, ready, status } = useOrder(reference);
@@ -45,8 +47,7 @@ export function OfflineOrder() {
       name: line.name,
       quantity: line.quantity,
       image: menu.find(entry => entry.id === line.id)?.image ?? sideImage(line.id),
-      options: [line.size, ...(line.toppings ?? []).map(name => "+" + name),
-        ...(line.removed ?? []).map(name => "−" + name)].filter(Boolean).join(" · "),
+      options: lineOptions(line, dish),
     })),
   ];
   const count = items.reduce((sum, item) => sum + item.quantity, 0);

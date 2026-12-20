@@ -1,13 +1,13 @@
 "use client";
 
-import { Capacitor } from "@capacitor/core";
+import { website } from "@/lib/app-entry";
 import { useSyncExternalStore } from "react";
 
 const subscribe = () => () => {};
 function canOpenApp() {
   const mobile = /android|iphone|ipad|ipod/i.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  return mobile && !Capacitor.isNativePlatform();
+  return mobile && website;
 }
 
 export function OpenPaymentApp({ reference, outcome, german }: {

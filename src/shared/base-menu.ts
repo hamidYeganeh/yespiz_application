@@ -62,7 +62,7 @@ function photo(key: string) {
   return `/menu/products/${key}.webp`;
 }
 
-type Ingredient = keyof typeof ingredientLabels;
+export type Ingredient = keyof typeof ingredientLabels;
 type DrinkGroup = "beer" | "soft" | "water";
 type PizzaGroup = Exclude<keyof typeof categories, DrinkGroup>;
 function pizza<K extends string>(id: string, key: K, name: string, category: PizzaGroup, price: number,

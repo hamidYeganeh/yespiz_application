@@ -8,6 +8,7 @@ import { Button, Input } from "@heroui/react";
 import { BottomSheet } from "@/components/ui/xevrion-stacked-drawer";
 import { categories, recipe } from "@/shared/base-menu";
 import { savePrice, useCatalog } from "@/shared/use-catalog";
+import { RecipeEditor } from "./recipe-editor";
 import { prompts, promptBook, type Product } from "./prompts";
 import "./admin.css";
 
@@ -56,6 +57,7 @@ function Editor({ item, changed }: { item: Product; changed: boolean }) {
     <div className="price-status"><small role="status">{status}</small>
       {changed && <button onClick={() => update(true)}>Reset price</button>}
     </div>
+    {"ingredients" in item && <RecipeEditor item={item} />}
     <h3>Product photography</h3>
     <select value={view} aria-label="Photo placement" onChange={e => {setView(Number(e.target.value));setCopied(false);setManual(false);}}>
       {views.map((v, i) => <option value={i} key={v.file}>{v.label}</option>)}

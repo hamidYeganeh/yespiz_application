@@ -1,43 +1,25 @@
 "use client";
 
 import { Button } from "@heroui/react";
-import { ChevronRight, Clock3 } from "lucide-react";
-import { BottomSheet } from "./xevrion-stacked-drawer";
-import { useLocale, useTranslations } from "next-intl";
+import { fromDate, getLocalTimeZone, parseDate, parseTime, toCalendarDate, type CalendarDate } from "@internationalized/date";
+import { CalendarDays, ChevronRight, Clock3 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { DateWheel } from "./date-wheel";
+import { DatePicker, PickerField } from "./pickers";
+import { BottomSheet } from "./xevrion-stacked-drawer";
 
-function localDay(date: Date) {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
-}
+const scheduleHorizon = 91;
 
 export function ScheduleOrder({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const locale = useLocale();
   const t = useTranslations("Application.checkout");
   const [open, setOpen] = useState(false);
-  const [day, setDay] = useState("");
-  const [time, setTime] = useState("");
-  const [clock, setClock] = useState(0);
   const reduce = useReducedMotion();
-  const now = new Date(clock);
-  const dates = Array.from({ length: 7 }, (_, offset) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset));
-  const lastDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 91);
-  const draft = new Date(day + "T" + time);
-  useEffect(() => {
-    if (!open) return;
-    const timer = window.setInterval(() => setClock(Date.now()), 15000);
-    return () => clearInterval(timer);
-  }, [open]);
-  function edit() {
-    const timestamp = Date.now();
-    const initial = Date.parse(value) > timestamp ? new Date(value) : new Date(timestamp + 3600000);
-    setClock(timestamp);
-    setDay(localDay(initial));
-    setTime(initial.toTimeString().slice(0, 5));
-    setOpen(true);
-  }
+
   return <>
-    <button className="checkout-row" type="button" aria-haspopup="dialog" onClick={edit}>
+    <button className="checkout-row" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
       <span className="checkout-symbol"><Clock3 size={20}/></span>
       <span><small>{t("deliveryTime")}</small><strong>{value && Number.isFinite(Date.parse(value))
         ? new Date(value).toLocaleString(locale, {dateStyle:"medium", timeStyle:"short"}) : t("asSoonAsPossible")}</strong></span>
@@ -47,28 +29,90 @@ export function ScheduleOrder({ value, onChange }: { value: string; onChange: (v
       exit={reduce ? undefined : {height:0,opacity:0}} className="overflow-hidden">
       <Button type="button" variant="ghost" onPress={() => onChange("")}>{t("removeSchedule")}</Button>
     </motion.div>}</AnimatePresence>
-    {open && <BottomSheet title={t("schedule")} closeLabel={t("close")} fitContent onClose={() => setOpen(false)}>
-      {close => <div className="checkout-picker">
-        <strong>{new Date(day + "T12:00").toLocaleDateString(locale, { month: "long", year: "numeric" })}</strong>
-        <div className="flex gap-2 overflow-x-auto py-2 [scrollbar-width:none]">
-          {dates.map(date => {
-            const key = localDay(date);
-            return <motion.button type="button" key={key} aria-label={date.toLocaleDateString(locale, {dateStyle:"full"})} aria-pressed={day === key}
-              className="grid shrink-0 justify-items-center rounded-full px-3 py-2 bg-surface-secondary aria-pressed:bg-accent aria-pressed:text-accent-foreground"
-              whileTap={reduce ? undefined : {scale:0.95}} onClick={() => setDay(key)}>
-              <small>{date.toLocaleDateString(locale, {weekday:"short"})}</small>{date.getDate()}
-            </motion.button>;
-          })}
-        </div>
-        <label className="grid gap-2">{t("orderDate")}<input className="rounded-xl bg-surface-secondary p-3" type="date"
-          min={localDay(now)} max={localDay(lastDay)} value={day} onChange={e => setDay(e.target.value)} /></label>
-        <label className="grid gap-2">{t("orderTime")}<input className="rounded-xl bg-surface-secondary p-3" type="time" value={time} onChange={e => setTime(e.target.value)} /></label>
-      <Button fullWidth isDisabled={!(draft.getTime() > clock) || day > localDay(lastDay)} onPress={() => {
+    {open && <BottomSheet title={t("schedule")} className="schedule-sheet" closeLabel={t("close")} fitContent onClose={() => setOpen(false)}>
+      {close => <ScheduleEditor value={value} onSave={iso => { onChange(iso); close(); }} />}
+    </BottomSheet>}
+  </>;
+}
+
+function ScheduleEditor({ value, onSave }: { value: string; onSave: (iso: string) => void }) {
+  const locale = useLocale();
+  const t = useTranslations("Application.checkout");
+  const reduce = useReducedMotion();
+  const zone = getLocalTimeZone();
+  const [clock, setClock] = useState(Date.now);
+  const [initial] = useState(() => new Date(Date.parse(value) > clock ? value : clock + 3600000));
+  const [day, setDay] = useState(() => toCalendarDate(fromDate(initial, zone)));
+  const [time, setTime] = useState(() => initial.toTimeString().slice(0, 5));
+  const [picker, setPicker] = useState<"orderDate" | "orderTime" | null>(null);
+  const today = toCalendarDate(fromDate(new Date(clock), zone));
+  const lastDay = today.add({ days: scheduleHorizon });
+  const localDateTime = day.toString() + "T" + time;
+  const draft = new Date(localDateTime);
+  // A local time skipped by daylight saving must not silently become a later delivery.
+  const valid = draft.getTime() > clock && day.compare(lastDay) <= 0 && draft.toTimeString().slice(0, 5) === time;
+  const offset = Math.max(0, day.compare(today));
+  const weekStart = offset >= scheduleHorizon - 6 ? scheduleHorizon - 6 : Math.floor(offset / 7) * 7;
+  const dates = Array.from({ length: 7 }, (_, index) => today.add({ days: weekStart + index }));
+  const months = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" });
+  const formatDay = (date: CalendarDate, options: Intl.DateTimeFormatOptions) => date.toDate(zone).toLocaleDateString(locale, options);
+  const displayTime = new Date(localDateTime + "Z").toLocaleTimeString(locale, { timeStyle: "short", timeZone: "UTC" });
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return <>
+    <div className="checkout-picker">
+      <strong>{months.formatRange(dates[0].toDate(zone), dates[6].toDate(zone))}</strong>
+      <div className="schedule-days">
+        {dates.map(date => (
+          <motion.button type="button" key={date.toString()} aria-label={formatDay(date, { dateStyle: "full" })}
+            aria-pressed={day.compare(date) === 0} whileTap={reduce ? undefined : { scale: .94 }} onClick={() => setDay(date)}>
+            <small>{formatDay(date, { weekday: "short" })}</small>{date.day}
+          </motion.button>
+        ))}
+      </div>
+      <PickerField label={t("orderDate")} icon={CalendarDays} value={formatDay(day, { dateStyle: "long" })}
+        open={picker === "orderDate"} onOpen={() => setPicker("orderDate")} />
+      <PickerField label={t("orderTime")} icon={Clock3} value={displayTime}
+        open={picker === "orderTime"} onOpen={() => setPicker("orderTime")} />
+      {!valid && <p role="alert">{t("chooseFutureTime")}</p>}
+      <Button fullWidth type="button" isDisabled={!valid} onPress={() => {
         const timestamp = Date.now();
-        if (draft.getTime() > timestamp && day <= localDay(lastDay)) { onChange(draft.toISOString()); close(); }
+        if (valid && draft.getTime() > timestamp) onSave(draft.toISOString());
         else setClock(timestamp);
       }}>{t("save")}</Button>
-      </div>}
+    </div>
+    {picker && <BottomSheet title={t(picker)} className="schedule-sheet" closeLabel={t("close")} fitContent onClose={() => setPicker(null)}>
+      {close => picker === "orderDate"
+        ? <DatePicker min={today} max={lastDay} initial={day}
+            onDone={value => { setDay(parseDate(value)); close(); }} />
+        : <TimePicker initial={time} onDone={value => { setTime(value); close(); }} />}
     </BottomSheet>}
+  </>;
+}
+
+const digits = Array.from({ length: 60 }, (_, n) => String(n).padStart(2, "0"));
+
+function TimePicker({ initial, onDone }: { initial: string; onDone: (time: string) => void }) {
+  const t = useTranslations("Application.checkout");
+  const locale = useLocale();
+  const twelveHour = new Intl.DateTimeFormat(locale, { hour: "numeric" }).resolvedOptions().hour12;
+  const [time, setTime] = useState(() => parseTime(initial));
+  const period = time.hour >= 12 ? 1 : 0;
+  return <>
+    <div className="picker-wheels time-wheels">
+      <DateWheel label={t("hour")} min={twelveHour ? 1 : 0} max={twelveHour ? 12 : 23}
+        value={twelveHour ? time.hour % 12 || 12 : time.hour} names={twelveHour ? undefined : digits}
+        onChange={hour => setTime(prev => prev.set({ hour: twelveHour ? hour % 12 + period * 12 : hour }))} />
+      <span aria-hidden>:</span>
+      <DateWheel label={t("minute")} min={0} max={59} value={time.minute} names={digits}
+        onChange={minute => setTime(prev => prev.set({ minute }))} />
+      {twelveHour && <DateWheel label={t("dayPeriod")} min={0} max={1} value={period} names={["AM", "PM"]}
+        onChange={next => setTime(prev => prev.set({ hour: prev.hour % 12 + next * 12 }))} />}
+    </div>
+    <Button type="button" fullWidth className="mt-5" onPress={() => onDone(time.toString().slice(0, 5))}>{t("doneEditing")}</Button>
   </>;
 }

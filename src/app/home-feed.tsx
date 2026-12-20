@@ -31,6 +31,7 @@ function PasswordReminder() {
 
 export function HomeFeed() {
   const { menu } = useCatalog();
+  const featured = menu.filter(item => item.key === "margherita" || item.key === "salamiPizza");
   const popular = picks.flatMap(key => menu.filter(item => item.key === key));
   const t = useTranslations("Application.home");
   return <>
@@ -40,10 +41,11 @@ export function HomeFeed() {
     </CatalogControls>
     <div className="catalog-results">
       <PasswordReminder />
-      <HomeFeatured />
+      <HomeFeatured featured={featured} />
       <section className="home-popular" aria-labelledby="popular-picks">
         <header><h2 id="popular-picks">{t("popularPicks")}</h2><FeedMenuLink href="/menu/">{t("seeMenu")} <ForwardIcon size={20} /></FeedMenuLink></header>
-        <div className="home-deals">{popular.map(item => <MenuCard graphic hideSave quickAdd revealPhoto key={item.id} item={item} />)}</div>
+        <div className="home-deals">{popular.map(item => <MenuCard graphic hideSave quickAdd revealPhoto
+          eager={item === featured[0]} key={item.id} item={item} />)}</div>
       </section>
     </div>
   </>;

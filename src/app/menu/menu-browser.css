@@ -65,6 +65,15 @@
 
 .browse-field { flex:1; min-width:0; }
 .browse-field .search-field__group { height:3rem; }
+.browse-field .search-field__input { min-width:0; }
+.browse-field .search-field__clear-button { flex:none; min-width:2.25rem; min-height:2.5rem; }
+.browse-term > span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width: 23rem) {
+  .browse-header { gap: .25rem; }
+  .browse-header .browse-back { width: 2.75rem; min-width: 2.75rem; }
+  .browse-field:has(input:not(:placeholder-shown)) .catalog-search-icon { display: none; }
+  .browse-field .search-field__input:not(:placeholder-shown) { padding-inline-start: .875rem; }
+}
 
 .menu-filter-sheet .tabs { flex:none; }
 .menu-filter-sheet .tabs__panel { padding:0; }

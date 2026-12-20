@@ -1,6 +1,6 @@
 "use client";
 import { AnimatedTitle } from "@/components/ui/animated-title";
-import { Capacitor } from "@capacitor/core";
+import { website } from "@/lib/app-entry";
 
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type PointerEvent, type Ref } from "react";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
@@ -127,8 +127,7 @@ export function BottomSheet({ ref, title, leading, closeLabel, onCloseStart, onC
     const modal = dialog.current!;
     closing.current = false;
     panel.current!.inert = false;
-    const web = !Capacitor.isNativePlatform();
-    const surface = web ? null : modal.closest<HTMLElement>("[data-sheet-surface], main");
+    const surface = website ? null : modal.closest<HTMLElement>("[data-sheet-surface], main");
     const nested = surface?.hasAttribute("data-sheet-panel");
     const viewport = window.visualViewport;
     const measure = () => height.set(modal.clientHeight - panel.current!.offsetTop);
@@ -170,7 +169,7 @@ export function BottomSheet({ ref, title, leading, closeLabel, onCloseStart, onC
     }
     const animations = glide.current;
     const unsubscribe = push.on("change", paint);
-    if (web || reduce) {
+    if (website || reduce) {
       y.jump(0);
       opacity.jump(0);
       animate(opacity, 1, FADE);
@@ -210,7 +209,7 @@ export function BottomSheet({ ref, title, leading, closeLabel, onCloseStart, onC
     // Keep a second tap from submitting a form while it slides out.
     if (panel.current) panel.current.inert = true;
     const surface = dialog.current?.closest<HTMLElement>("[data-sheet-surface], main");
-    if (!Capacitor.isNativePlatform() || reduce) {
+    if (website || reduce) {
       animate(opacity, 0, { ...FADE, onComplete: onClose });
     } else if (glide.current.length) {
       glide.current[0].onfinish = onClose;
@@ -226,7 +225,7 @@ export function BottomSheet({ ref, title, leading, closeLabel, onCloseStart, onC
   useImperativeHandle(ref, () => ({ close: () => close() }));
 
   function start(event: PointerEvent<HTMLDivElement>) {
-    if (!Capacitor.isNativePlatform()) return;
+    if (website) return;
     if (!event.isPrimary || event.button !== 0 || drag.current || closing.current ||
       (event.target as Element).closest("button")) return;
     event.currentTarget.setPointerCapture(event.pointerId);

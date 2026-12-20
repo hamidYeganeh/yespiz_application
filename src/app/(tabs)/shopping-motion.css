@@ -80,11 +80,11 @@ html:has(.main-tabs[data-basket-sliding]) {
   position: absolute;
   inset: 0;
   z-index: 6;
-  background: rgb(0 0 0 / calc(18% * var(--basket-progress)));
+  background: rgb(var(--edge-fade) / calc(18% * var(--basket-progress)));
   pointer-events: none;
 }
 
-/* Keep the catalog visible under the shade as it travels up. */
+/* Keep the catalog edge in the same theme as the dock it replaces. */
 .main-tabs[data-basket-sliding] .catalog-surface::after {
   content: "";
   position: absolute;
@@ -92,7 +92,11 @@ html:has(.main-tabs[data-basket-sliding]) {
   z-index: 7;
   inset: auto 0 0;
   height: calc(96px + var(--dock-bottom));
-  background: linear-gradient(transparent, rgb(0 0 0 / 32%) 55%, rgb(0 0 0 / 78%));
+  background: linear-gradient(transparent, rgb(var(--edge-fade) / 32%) 55%, rgb(var(--edge-fade) / 78%));
+}
+
+html.light .main-tabs[data-basket-sliding] .catalog-surface::after {
+  mask-image: linear-gradient(transparent, black 68%);
 }
 
 .main-tabs[data-basket-sliding] .main-tab-viewport {
